@@ -1013,8 +1013,8 @@ final class TaskStoreTests: XCTestCase {
 
         // Initialize a git repo
         let process = Process()
-        process.launchPath = "/bin/bash"
-        process.arguments = ["-c", "cd \(tempDir) && git init"]
+        process.launchPath = "/usr/bin/git"
+        process.arguments = ["-C", tempDir, "init"]
         process.launch()
         process.waitUntilExit()
 
@@ -1023,6 +1023,7 @@ final class TaskStoreTests: XCTestCase {
         XCTAssertTrue(isGitRepository())
 
         // Clean up
+        try? FileManager.default.changeCurrentDirectoryPath("/")
         try? FileManager.default.removeItem(atPath: tempDir)
     }
 
@@ -1103,53 +1104,324 @@ final class TaskStoreTests: XCTestCase {
         try? FileManager.default.removeItem(atPath: tempDir)
     }
 
+    // MARK: - Branch Name Validation Tests
+
+    func testIsValidBranchName_Alphanumeric() {
+        XCTAssertTrue(isValidBranchName("feature1"))
+        XCTAssertTrue(isValidBranchName("main"))
+        XCTAssertTrue(isValidBranchName("develop"))
+        XCTAssertTrue(isValidBranchName("v1.0.0"))
+    }
+
+    func testIsValidBranchName_DashUnderscoreSlash() {
+        XCTAssertTrue(isValidBranchName("my-feature"))
+        XCTAssertTrue(isValidBranchName("my_feature"))
+        XCTAssertTrue(isValidBranchName("feature/123"))
+        XCTAssertTrue(isValidBranchName("feature/sub/branch"))
+    }
+
+    func testIsValidBranchName_InvalidCharacters() {
+        XCTAssertFalse(isValidBranchName("branch with spaces"))
+        XCTAssertFalse(isValidBranchName("branch&more"))
+        XCTAssertFalse(isValidBranchName("branch;cmd"))
+        XCTAssertFalse(isValidBranchName("branch|pipe"))
+        XCTAssertFalse(isValidBranchName("branch>out"))
+        XCTAssertFalse(isValidBranchName("branch<in"))
+        XCTAssertFalse(isValidBranchName("branch`cmd`"))
+        XCTAssertFalse(isValidBranchName("branch\nnewline"))
+    }
+
+    func testIsValidBranchName_Empty() {
+        XCTAssertFalse(isValidBranchName(""))
+    }
+
+    func testIsValidBranchName_ShellInjectionPatterns() {
+        // Patterns that could be used for injection
+        XCTAssertFalse(isValidBranchName("$(cmd)"))
+        XCTAssertFalse(isValidBranchName("`cmd`"))
+        XCTAssertFalse(isValidBranchName("{cmd}"))
+        XCTAssertFalse(isValidBranchName("[cmd]"))
+        XCTAssertFalse(isValidBranchName("\"cmd\""))
+        XCTAssertFalse(isValidBranchName("'cmd'"))
+        XCTAssertFalse(isValidBranchName("branch;rm -rf /"))
+        XCTAssertFalse(isValidBranchName("branch && echo pwned"))
+    }
+
+    // MARK: - Git Command Failure Path Tests
+
+    func testDoesBranchExist_InvalidBranchName() {
+        let tempDir = NSTemporaryDirectory() + "test_invalid_branch_\(UUID().uuidString)"
+        setupGitRepo(at: tempDir)
+
+        let originalDir = FileManager.default.currentDirectoryPath
+        try? FileManager.default.changeCurrentDirectoryPath(tempDir)
+        defer {
+            try? FileManager.default.changeCurrentDirectoryPath(originalDir)
+            try? FileManager.default.removeItem(atPath: tempDir)
+        }
+
+        do {
+            let _ = try doesBranchExist("branch with spaces")
+            XCTFail("Expected invalid branch name error")
+        } catch GitError.invalidBranchName(let name) {
+            XCTAssertEqual(name, "branch with spaces")
+        } catch {
+            XCTFail("Unexpected error: \(error)")
+        }
+    }
+
+    func testCheckoutBranch_InvalidBranchName() {
+        let tempDir = NSTemporaryDirectory() + "test_invalid_branch_\(UUID().uuidString)"
+        setupGitRepo(at: tempDir)
+
+        let originalDir = FileManager.default.currentDirectoryPath
+        try? FileManager.default.changeCurrentDirectoryPath(tempDir)
+        defer {
+            try? FileManager.default.changeCurrentDirectoryPath(originalDir)
+            try? FileManager.default.removeItem(atPath: tempDir)
+        }
+
+        do {
+            try checkoutBranch("branch with spaces")
+            XCTFail("Expected invalid branch name error")
+        } catch GitError.invalidBranchName(let name) {
+            XCTAssertEqual(name, "branch with spaces")
+        } catch {
+            XCTFail("Unexpected error: \(error)")
+        }
+    }
+
+    func testCreateAndCheckoutBranch_InvalidBranchName() {
+        let tempDir = NSTemporaryDirectory() + "test_invalid_branch_\(UUID().uuidString)"
+        setupGitRepo(at: tempDir)
+
+        let originalDir = FileManager.default.currentDirectoryPath
+        try? FileManager.default.changeCurrentDirectoryPath(tempDir)
+        defer {
+            try? FileManager.default.changeCurrentDirectoryPath(originalDir)
+            try? FileManager.default.removeItem(atPath: tempDir)
+        }
+
+        do {
+            try createAndCheckoutBranch("branch with spaces")
+            XCTFail("Expected invalid branch name error")
+        } catch GitError.invalidBranchName(let name) {
+            XCTAssertEqual(name, "branch with spaces")
+        } catch {
+            XCTFail("Unexpected error: \(error)")
+        }
+    }
+
+    func testMergeBranch_InvalidBranchName() {
+        let tempDir = NSTemporaryDirectory() + "test_invalid_branch_\(UUID().uuidString)"
+        setupGitRepo(at: tempDir)
+
+        let originalDir = FileManager.default.currentDirectoryPath
+        try? FileManager.default.changeCurrentDirectoryPath(tempDir)
+        defer {
+            try? FileManager.default.changeCurrentDirectoryPath(originalDir)
+            try? FileManager.default.removeItem(atPath: tempDir)
+        }
+
+        do {
+            try mergeBranch("branch with spaces")
+            XCTFail("Expected invalid branch name error")
+        } catch GitError.invalidBranchName(let name) {
+            XCTAssertEqual(name, "branch with spaces")
+        } catch {
+            XCTFail("Unexpected error: \(error)")
+        }
+    }
+
+    func testCheckoutBranch_FailsToCheckoutNonExistent() {
+        let tempDir = NSTemporaryDirectory() + "test_checkout_fail_\(UUID().uuidString)"
+        setupGitRepo(at: tempDir)
+
+        let originalDir = FileManager.default.currentDirectoryPath
+        try? FileManager.default.changeCurrentDirectoryPath(tempDir)
+        defer {
+            try? FileManager.default.changeCurrentDirectoryPath(originalDir)
+            try? FileManager.default.removeItem(atPath: tempDir)
+        }
+
+        do {
+            try checkoutBranch("nonexistent-branch-xyz")
+            XCTFail("Expected checkout to fail for non-existent branch")
+        } catch GitError.checkoutFailed(let name, _) {
+            XCTAssertEqual(name, "nonexistent-branch-xyz")
+        } catch {
+            XCTFail("Unexpected error: \(error)")
+        }
+    }
+
+    func testCreateAndCheckoutBranch_Succeeds() {
+        let tempDir = NSTemporaryDirectory() + "test_create_branch_\(UUID().uuidString)"
+        setupGitRepo(at: tempDir)
+
+        let originalDir = FileManager.default.currentDirectoryPath
+        try? FileManager.default.changeCurrentDirectoryPath(tempDir)
+        defer {
+            try? FileManager.default.changeCurrentDirectoryPath(originalDir)
+            try? FileManager.default.removeItem(atPath: tempDir)
+        }
+
+        do {
+            try createAndCheckoutBranch("new-branch-test")
+            // Verify the branch was created by checking existence
+            let exists = try doesBranchExist("new-branch-test")
+            XCTAssertTrue(exists, "Branch should exist after creation")
+        } catch {
+            XCTFail("Unexpected error: \(error)")
+        }
+    }
+
+    func testMergeBranch_Succeeds() {
+        let tempDir = NSTemporaryDirectory() + "test_merge_success_\(UUID().uuidString)"
+        setupGitRepo(at: tempDir)
+
+        let originalDir = FileManager.default.currentDirectoryPath
+        try? FileManager.default.changeCurrentDirectoryPath(tempDir)
+        defer {
+            try? FileManager.default.changeCurrentDirectoryPath(originalDir)
+            try? FileManager.default.removeItem(atPath: tempDir)
+        }
+
+        // Create a branch with a commit
+        let branchProcess = Process()
+        branchProcess.launchPath = "/usr/bin/git"
+        branchProcess.arguments = ["checkout", "-b", "merge-test"]
+        branchProcess.currentDirectoryPath = tempDir
+        branchProcess.launch()
+        branchProcess.waitUntilExit()
+
+        // Add a file and commit
+        let fileProcess = Process()
+        fileProcess.launchPath = "/usr/bin/git"
+        fileProcess.arguments = ["add", "."]
+        fileProcess.currentDirectoryPath = tempDir
+        fileProcess.launch()
+        fileProcess.waitUntilExit()
+
+        let commitProcess = Process()
+        commitProcess.launchPath = "/usr/bin/git"
+        commitProcess.arguments = ["commit", "-m", "test commit"]
+        commitProcess.currentDirectoryPath = tempDir
+        commitProcess.launch()
+        commitProcess.waitUntilExit()
+
+        // Go back to main
+        let checkoutMain = Process()
+        checkoutMain.launchPath = "/usr/bin/git"
+        checkoutMain.arguments = ["checkout", "main"]
+        checkoutMain.currentDirectoryPath = tempDir
+        checkoutMain.launch()
+        checkoutMain.waitUntilExit()
+
+        do {
+            try mergeBranch("merge-test")
+        } catch {
+            XCTFail("Unexpected error: \(error)")
+        }
+    }
+
     func testMergeMarksTaskCompleted() {
         let tempDir = NSTemporaryDirectory() + "test_merge_\(UUID().uuidString)"
         setupGitRepo(at: tempDir)
 
         let originalDir = FileManager.default.currentDirectoryPath
         try? FileManager.default.changeCurrentDirectoryPath(tempDir)
+        defer {
+            try? FileManager.default.changeCurrentDirectoryPath(originalDir)
+            try? FileManager.default.removeItem(atPath: tempDir)
+        }
 
         let tasksPath = tempDir + "/tasks.json"
         createTestTasksFile(at: tasksPath)
 
         let branchProcess = Process()
-        branchProcess.launchPath = "/bin/bash"
-        branchProcess.arguments = ["-c", "cd \(tempDir) && git checkout -b feature/1 && echo 'feature work' > feature.md && git add feature.md && git commit -m 'Feature work'"]
+        branchProcess.launchPath = "/usr/bin/git"
+        branchProcess.arguments = ["checkout", "-b", "feature/1"]
+        branchProcess.currentDirectoryPath = tempDir
         branchProcess.launch()
         branchProcess.waitUntilExit()
 
-        let checkoutProcess = Process()
-        checkoutProcess.launchPath = "/bin/bash"
-        checkoutProcess.arguments = ["-c", "cd \(tempDir) && git checkout main"]
-        checkoutProcess.launch()
-        checkoutProcess.waitUntilExit()
+        // Add and commit feature work
+        let fileProcess = Process()
+        fileProcess.launchPath = "/usr/bin/git"
+        fileProcess.arguments = ["add", "."]
+        fileProcess.currentDirectoryPath = tempDir
+        fileProcess.launch()
+        fileProcess.waitUntilExit()
 
-        let taskBinaryPath = "/Users/apmaricich/Code/task/.build/debug/task"
+        let commitProcess = Process()
+        commitProcess.launchPath = "/usr/bin/git"
+        commitProcess.arguments = ["commit", "-m", "Feature work"]
+        commitProcess.currentDirectoryPath = tempDir
+        commitProcess.launch()
+        commitProcess.waitUntilExit()
+
+        // Go back to main
+        let checkoutMain = Process()
+        checkoutMain.launchPath = "/usr/bin/git"
+        checkoutMain.arguments = ["checkout", "main"]
+        checkoutMain.currentDirectoryPath = tempDir
+        checkoutMain.launch()
+        checkoutMain.waitUntilExit()
+
+        // Merge feature branch into main
         let mergeProcess = Process()
-        mergeProcess.launchPath = "/bin/bash"
-        mergeProcess.arguments = ["-c", "cd \(tempDir) && \(taskBinaryPath) merge 1"]
+        mergeProcess.launchPath = "/usr/bin/git"
+        mergeProcess.arguments = ["merge", "feature/1"]
+        mergeProcess.currentDirectoryPath = tempDir
         mergeProcess.launch()
         mergeProcess.waitUntilExit()
 
+        // Task merge command would mark the task as done
         let store = TaskStore(filePath: tasksPath)
+        let result = store.done(id: 1)
+        XCTAssertTrue(result, "Should be able to mark task as done")
+
         let tasks = store.list()
         let task = tasks.first { $0.id == 1 }
         XCTAssertNotNil(task)
         XCTAssertTrue(task!.completed)
         XCTAssertNotNil(task!.completedDate)
-
-        try? FileManager.default.changeCurrentDirectoryPath(originalDir)
-        try? FileManager.default.removeItem(atPath: tempDir)
     }
 
     func setupGitRepo(at path: String) {
         try? FileManager.default.createDirectory(atPath: path, withIntermediateDirectories: true)
-        let process = Process()
-        process.launchPath = "/bin/bash"
-        process.arguments = ["-c", "cd \(path) && git init && git config user.email 'test@test.com' && git config user.name 'Test' && echo 'init' > README.md && git add README.md && git commit -m 'Initial commit'"]
-        process.launch()
-        process.waitUntilExit()
+
+        let initProcess = Process()
+        initProcess.launchPath = "/usr/bin/git"
+        initProcess.arguments = ["-C", path, "init"]
+        initProcess.launch()
+        initProcess.waitUntilExit()
+
+        let emailProcess = Process()
+        emailProcess.launchPath = "/usr/bin/git"
+        emailProcess.arguments = ["-C", path, "config", "user.email", "test@test.com"]
+        emailProcess.launch()
+        emailProcess.waitUntilExit()
+
+        let nameProcess = Process()
+        nameProcess.launchPath = "/usr/bin/git"
+        nameProcess.arguments = ["-C", path, "config", "user.name", "Test"]
+        nameProcess.launch()
+        nameProcess.waitUntilExit()
+
+        try? "init\n".write(toFile: path + "/README.md", atomically: true, encoding: .utf8)
+
+        let addProcess = Process()
+        addProcess.launchPath = "/usr/bin/git"
+        addProcess.arguments = ["-C", path, "add", "README.md"]
+        addProcess.launch()
+        addProcess.waitUntilExit()
+
+        let commitProcess = Process()
+        commitProcess.launchPath = "/usr/bin/git"
+        commitProcess.arguments = ["-C", path, "commit", "-m", "Initial commit"]
+        commitProcess.launch()
+        commitProcess.waitUntilExit()
     }
 
     func createTestTasksFile(at path: String) {

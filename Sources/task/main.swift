@@ -588,12 +588,26 @@ if args["--help"] != nil {
                 exit(1)
             }
 
-            if doesBranchExist(branchName) {
-                checkoutBranch(branchName)
-                print("Checked out existing branch \(branchName)")
-            } else {
-                createAndCheckoutBranch(branchName)
-                print("Created and checked out branch \(branchName)")
+            do {
+                if try doesBranchExist(branchName) {
+                    try checkoutBranch(branchName)
+                    print("Checked out existing branch \(branchName)")
+                } else {
+                    try createAndCheckoutBranch(branchName)
+                    print("Created and checked out branch \(branchName)")
+                }
+            } catch GitError.invalidBranchName(let name) {
+                print("Error: invalid branch name '\(name)'")
+                exit(1)
+            } catch GitError.checkoutFailed(let name, let msg) {
+                print("Error: failed to checkout branch '\(name)': \(msg)")
+                exit(1)
+            } catch GitError.createBranchFailed(let name, let msg) {
+                print("Error: failed to create branch '\(name)': \(msg)")
+                exit(1)
+            } catch {
+                print("Error: \(error)")
+                exit(1)
             }
         } else {
             print("Error: task #\(workId!) not found")
@@ -614,13 +628,24 @@ if args["--help"] != nil {
                 exit(1)
             }
 
-            if doesBranchExist(branchName) {
-                mergeBranch(branchName)
-                print("Merged branch \(branchName)")
-                _ = store.done(id: mergeId!)
-                print("Completed task #\(mergeId!)")
-            } else {
-                print("Error: branch \(branchName) does not exist")
+            do {
+                if try doesBranchExist(branchName) {
+                    try mergeBranch(branchName)
+                    print("Merged branch \(branchName)")
+                    _ = store.done(id: mergeId!)
+                    print("Completed task #\(mergeId!)")
+                } else {
+                    print("Error: branch \(branchName) does not exist")
+                    exit(1)
+                }
+            } catch GitError.invalidBranchName(let name) {
+                print("Error: invalid branch name '\(name)'")
+                exit(1)
+            } catch GitError.mergeFailed(let name, let msg) {
+                print("Error: failed to merge branch '\(name)': \(msg)")
+                exit(1)
+            } catch {
+                print("Error: \(error)")
                 exit(1)
             }
         } else {
