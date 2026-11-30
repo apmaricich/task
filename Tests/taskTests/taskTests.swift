@@ -1953,6 +1953,125 @@ final class StatsTests: XCTestCase {
     }
 }
 
+// MARK: - Tag Command Tests
+
+final class TagCommandTests: XCTestCase {
+    var store: TaskStore!
+    var testFilePath: String!
+
+    override func setUp() {
+        super.setUp()
+        testFilePath = NSTemporaryDirectory() + "test_tag_" + UUID().uuidString + ".json"
+        store = TaskStore(filePath: testFilePath)
+    }
+
+    override func tearDown() {
+        super.tearDown()
+        if FileManager.default.fileExists(atPath: testFilePath) {
+            try? FileManager.default.removeItem(atPath: testFilePath)
+        }
+    }
+
+    private func rawTaskDict(_ id: Int) -> [String: Any]? {
+        guard let data = try? Data(contentsOf: URL(fileURLWithPath: testFilePath)),
+              let decoded = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+              let tasks = decoded["tasks"] as? [[String: Any]] else {
+            return nil
+        }
+        return tasks.first { $0["id"] as? Int == id }
+    }
+
+    // MARK: addTag
+
+    func testAddTagAddsTagToTask() {
+        let task = store.add(title: "Tag me", description: "")
+
+        let result = store.addTag(id: task.id, tag: "#urgent")
+
+        XCTAssertTrue(result)
+        let retrieved = store.getTask(id: task.id)
+        XCTAssertTrue(retrieved?.tags.contains("#urgent") ?? false)
+    }
+
+    func testAddTagAutoAddsHashPrefix() {
+        let task = store.add(title: "Tag me", description: "")
+
+        let result = store.addTag(id: task.id, tag: "urgent")
+
+        XCTAssertTrue(result)
+        let retrieved = store.getTask(id: task.id)
+        XCTAssertTrue(retrieved?.tags.contains("#urgent") ?? false)
+        XCTAssertFalse(retrieved?.tags.contains("urgent") ?? true)
+    }
+
+    func testAddTagIsIdempotent() {
+        let task = store.add(title: "Tag me", description: "", tags: ["#urgent"])
+
+        let result = store.addTag(id: task.id, tag: "#urgent")
+
+        XCTAssertTrue(result)
+        let retrieved = store.getTask(id: task.id)
+        XCTAssertEqual(retrieved?.tags.filter { $0 == "#urgent" }.count, 1)
+    }
+
+    func testAddTagNonExistentTask() {
+        let result = store.addTag(id: 999, tag: "#urgent")
+        XCTAssertFalse(result)
+    }
+
+    // MARK: removeTag
+
+    func testRemoveTagRemovesTag() {
+        let task = store.add(title: "Untag me", description: "", tags: ["#urgent", "#other"])
+
+        let result = store.removeTag(id: task.id, tag: "#urgent")
+
+        XCTAssertTrue(result)
+        let retrieved = store.getTask(id: task.id)
+        XCTAssertFalse(retrieved?.tags.contains("#urgent") ?? true)
+        XCTAssertTrue(retrieved?.tags.contains("#other") ?? false)
+    }
+
+    func testRemoveTagAutoAddsHashPrefix() {
+        let task = store.add(title: "Untag me", description: "", tags: ["#urgent"])
+
+        let result = store.removeTag(id: task.id, tag: "urgent")
+
+        XCTAssertTrue(result)
+        let retrieved = store.getTask(id: task.id)
+        XCTAssertFalse(retrieved?.tags.contains("#urgent") ?? true)
+    }
+
+    func testRemoveTagAbsentIsNoOpReturnsTrue() {
+        let task = store.add(title: "Untag me", description: "", tags: ["#urgent"])
+
+        let result = store.removeTag(id: task.id, tag: "#nonexistent")
+
+        XCTAssertTrue(result)
+        let retrieved = store.getTask(id: task.id)
+        XCTAssertEqual(retrieved?.tags, ["#urgent"])
+    }
+
+    func testRemoveTagNonExistentTask() {
+        let result = store.removeTag(id: 999, tag: "#urgent")
+        XCTAssertFalse(result)
+    }
+
+    func testRemoveLastTagRemovesTagsKey() {
+        let task = store.add(title: "Untag me", description: "", tags: ["#urgent"])
+
+        let result = store.removeTag(id: task.id, tag: "#urgent")
+
+        XCTAssertTrue(result)
+        let retrieved = store.getTask(id: task.id)
+        XCTAssertTrue(retrieved?.tags.isEmpty ?? false)
+
+        let raw = rawTaskDict(task.id)
+        XCTAssertNotNil(raw)
+        XCTAssertNil(raw?["tags"])
+    }
+}
+
 // Helper to capture stdout
 func captureOutput(_ closure: () -> Void) -> String {
     let pipe = Pipe()

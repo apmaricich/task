@@ -68,7 +68,7 @@ Add tags to tasks:
 ./task add "Task title" --tag "#important" --tag "#work"
 ```
 
-Tags must be prefixed with `#`.
+Tags can be prefixed with `#` (optional).
 
 ### Updating Tasks
 
@@ -96,10 +96,9 @@ Tags must be prefixed with `#`.
 | Update task | `task update <ID> --title "new title"` |
 | Delete task | `task delete <ID>` |
 | Complete task | `task done <ID>` |
-| Add tag | `task tag <ID> "#tag"` |
-| Remove tag | `task untag <ID> "#tag"` |
+| Add tag | `task tag <ID> "tag"` (# optional) |
+| Remove tag | `task untag <ID> "tag"` (# optional) |
 | Pin task | `task pin <ID>` |
-| View backlog | `task backlog` |
 | Add reminder | `task reminder add "text"` |
 | Delete reminder | `task reminder delete <id>` |
 | Configure | `task config <key> <value>` |
@@ -198,7 +197,13 @@ Tasks with backlog tags are hidden by default. Show them in the regular list wit
 View only backlog tasks:
 
 ```bash
-./task backlog
+./task view "#backlog"
+```
+
+To remove a task from the backlog, run:
+
+```bash
+./task ready <ID>
 ```
 
 ## Reminders

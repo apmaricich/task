@@ -67,8 +67,8 @@ task list -W 80
 Use `#working` to mark tasks you are currently working on. This will highlight them in orange in the task list.
 
 ```bash
-task tag <id> #working  # Mark as working
-task untag <id> #working  # Clear when done
+task tag <id> "#working"  # Mark as working
+task untag <id> "#working"  # Clear when done
 ```
 
 ## Testing tasks.json Changes

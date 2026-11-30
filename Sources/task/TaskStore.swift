@@ -354,6 +354,56 @@ class TaskStore {
         return result
     }
 
+    func addTag(id: Int, tag: String) -> Bool {
+        var store = loadStore()
+        var tasks = store["tasks"] as? [[String: Any]] ?? []
+        let index = tasks.firstIndex { $0["id"] as? Int == id }
+
+        guard let index = index else { return false }
+
+        var tags = tasks[index]["tags"] as? [String] ?? []
+        let normalized = tag.hasPrefix("#") ? tag : "#" + tag
+
+        if tags.contains(normalized) {
+            return true
+        }
+
+        tags.append(normalized)
+        tasks[index]["tags"] = tags
+        tasks[index]["updatedDate"] = Date().timeIntervalSince1970
+
+        store["tasks"] = tasks
+        saveStore(store)
+        return true
+    }
+
+    func removeTag(id: Int, tag: String) -> Bool {
+        var store = loadStore()
+        var tasks = store["tasks"] as? [[String: Any]] ?? []
+        let index = tasks.firstIndex { $0["id"] as? Int == id }
+
+        guard let index = index else { return false }
+
+        var tags = tasks[index]["tags"] as? [String] ?? []
+        let normalized = tag.hasPrefix("#") ? tag : "#" + tag
+
+        guard let tagIndex = tags.firstIndex(of: normalized) else {
+            return true
+        }
+
+        tags.remove(at: tagIndex)
+        if tags.isEmpty {
+            tasks[index].removeValue(forKey: "tags")
+        } else {
+            tasks[index]["tags"] = tags
+        }
+        tasks[index]["updatedDate"] = Date().timeIntervalSince1970
+
+        store["tasks"] = tasks
+        saveStore(store)
+        return true
+    }
+
     func readyTask(id: Int) -> Bool {
         var store = loadStore()
         var tasks = store["tasks"] as? [[String: Any]] ?? []

@@ -52,6 +52,12 @@ func parseArguments() -> [String: String] {
             result["value"] = arg
         } else if result["command"] == "command" && result["id"] == nil {
             result["id"] = arg
+        } else if result["command"] == "tag" || result["command"] == "untag" {
+            if result["id"] == nil {
+                result["id"] = arg
+            } else if result["tag"] == nil {
+                result["tag"] = arg
+            }
         } else if result["command"] == "reminder" {
             if result["text"] == nil {
                 // First arg after reminder is the subcommand
@@ -327,6 +333,40 @@ if args["--help"] != nil {
 
         if store.pinTask(id: id) {
             print("Task #\(id) toggled pin status")
+        } else {
+            print("Error: task #\(id) not found")
+            exit(1)
+        }
+
+    case "tag":
+        guard let idStr = args["id"], let id = Int(idStr) else {
+            print("Error: task ID is required")
+            exit(1)
+        }
+        guard let tag = args["tag"], !tag.isEmpty else {
+            print("Error: tag is required")
+            exit(1)
+        }
+        let normalizedTag = tag.hasPrefix("#") ? tag : "#" + tag
+        if store.addTag(id: id, tag: tag) {
+            print("Task #\(id) tagged \(normalizedTag)")
+        } else {
+            print("Error: task #\(id) not found")
+            exit(1)
+        }
+
+    case "untag":
+        guard let idStr = args["id"], let id = Int(idStr) else {
+            print("Error: task ID is required")
+            exit(1)
+        }
+        guard let tag = args["tag"], !tag.isEmpty else {
+            print("Error: tag is required")
+            exit(1)
+        }
+        let normalizedTag = tag.hasPrefix("#") ? tag : "#" + tag
+        if store.removeTag(id: id, tag: tag) {
+            print("Task #\(id) untagged \(normalizedTag)")
         } else {
             print("Error: task #\(id) not found")
             exit(1)
