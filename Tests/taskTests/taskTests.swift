@@ -1520,36 +1520,6 @@ final class DisplayTests: XCTestCase {
         XCTAssertEqual(lines[0], text)
     }
 
-    func testFindWordBreakAtBoundary() {
-        // Word fits exactly
-        let result = findWordBreak("hello world", at: 5)
-        XCTAssertEqual(result, 5, "Should break at exact boundary")
-    }
-
-    func testFindWordBreakBeforeBoundary() {
-        // Break at last space before boundary (boundary falls mid-word)
-        let result = findWordBreak("hello world foo", at: 10)
-        XCTAssertEqual(result, 5, "Should break at last space before boundary")
-    }
-
-    func testFindWordBreakAfterSpace() {
-        // Boundary falls right after a space
-        let result = findWordBreak("hello world", at: 12)
-        XCTAssertEqual(result, 11, "Should break at the space when boundary is past it")
-    }
-
-    func testFindWordBreakNoSpace() {
-        // No space found, break at max
-        let result = findWordBreak("longword", at: 4)
-        XCTAssertEqual(result, 4, "Should break at max when no space found")
-    }
-
-    func testFindWordBreakExactFit() {
-        // Text fits entirely
-        let result = findWordBreak("short", at: 10)
-        XCTAssertEqual(result, 5, "Should return full length when text fits")
-    }
-
     func testDisplayTaskLineWrapsLongTitle() {
         let store = TaskStore(filePath: testFilePath)
         let task = store.add(title: "This is a very long task title that should wrap when displayed in the terminal", description: "")
@@ -1736,6 +1706,167 @@ final class DisplayTests: XCTestCase {
         let parsedWidth: Int? = args["--width"].flatMap { Int($0) }
         XCTAssertEqual(parsedWidth, 50, "flatMap parsing should work")
     }
+
+    func testDisplayTaskLineWithWidthOverrideChopLongWord() {
+        let store = TaskStore(filePath: testFilePath)
+        // Single unbroken word of 60 chars — must be chopped, not printed raw
+        let task = store.add(title: String(repeating: "x", count: 60), description: "")
+
+        let options = TaskDisplayOptions(
+            sortField: "completed",
+            displayLimit: 0,
+            tagDisplayLimit: 0,
+            pinTags: [],
+            agentTags: [],
+            showDescription: false,
+            width: nil
+        )
+
+        let captured = captureOutput {
+            displayTaskLine(task: task, pinStr: "", agentStr: "", options: options, width: 40)
+        }
+
+        let lines = captured.components(separatedBy: "\n").filter { !$0.isEmpty }
+        XCTAssertGreaterThan(lines.count, 1, "Long single word should wrap into multiple lines")
+        for line in lines {
+            let visible = stripAnsi(line).count
+            XCTAssertLessThanOrEqual(visible, 40, "Line should not exceed width 40 (got visible width \(visible)): \(line)")
+        }
+    }
+
+    func testDisplayTaskLineWithAnsiPinAndTagsWrapsAtVisibleWidth() {
+        let store = TaskStore(filePath: testFilePath)
+        let task = store.add(title: "This is a long task title that exceeds the visible width of the terminal", description: "", tags: ["#pin", "#urgent"])
+
+        let options = TaskDisplayOptions(
+            sortField: "completed",
+            displayLimit: 0,
+            tagDisplayLimit: 0,
+            pinTags: [],
+            agentTags: [],
+            showDescription: false,
+            width: nil
+        )
+
+        // Pin string with ANSI codes — visible "* " only
+        let pinStr = "\u{1b}[31m*\u{1b}[0m "
+
+        let captured = captureOutput {
+            displayTaskLine(task: task, pinStr: pinStr, agentStr: "", options: options, width: 40)
+        }
+
+        let lines = captured.components(separatedBy: "\n").filter { !$0.isEmpty }
+        XCTAssertGreaterThan(lines.count, 1, "Over-long title + tagged line should wrap")
+        for line in lines {
+            let visible = stripAnsi(line).count
+            XCTAssertLessThanOrEqual(visible, 40, "Line should not exceed width 40 (visible \(visible)): \(line)")
+        }
+        XCTAssertTrue(captured.contains("*"), "Pin marker should be printed")
+    }
+
+    func testDisplayTaskLineWithAnsiAgentStrWrapsAtVisibleWidth() {
+        let store = TaskStore(filePath: testFilePath)
+        let task = store.add(title: "This is a long task title that exceeds the visible width of the terminal", description: "")
+
+        let options = TaskDisplayOptions(
+            sortField: "completed",
+            displayLimit: 0,
+            tagDisplayLimit: 0,
+            pinTags: [],
+            agentTags: ["#agent"],
+            showDescription: false,
+            width: nil
+        )
+
+        // Agent string with ANSI codes — visible "> " only
+        let agentStr = "\u{1b}[32m>\u{1b}[0m "
+
+        let captured = captureOutput {
+            displayTaskLine(task: task, pinStr: "", agentStr: agentStr, options: options, width: 40)
+        }
+
+        let lines = captured.components(separatedBy: "\n").filter { !$0.isEmpty }
+        XCTAssertGreaterThan(lines.count, 1, "Over-long title with agent string should wrap")
+        for line in lines {
+            let visible = stripAnsi(line).count
+            XCTAssertLessThanOrEqual(visible, 40, "Line should not exceed width 40 (visible \(visible)): \(line)")
+        }
+    }
+
+    func testPrintWrappedTextIgnoresAnsiWidth() {
+        // Raw length exceeds maxWidth, but visible width (ignoring ANSI) fits
+        let text = "\u{1b}[31msuperlongword\u{1b}[0m"
+        XCTAssertGreaterThan(text.count, 20, "Test requires raw text longer than maxWidth")
+
+        let captured = captureOutput {
+            printWrappedText(text, maxWidth: 20, indent: "")
+        }
+
+        let lines = captured.components(separatedBy: "\n").filter { !$0.isEmpty }
+        XCTAssertEqual(lines.count, 1, "Text fitting visible width should stay on one line")
+        XCTAssertGreaterThan(lines[0].count, 20, "Raw line should contain escape sequences")
+    }
+
+    func testPrintAsciiTableUsesVisibleWidthForColumnWidths() {
+        // Cell with ANSI codes: column width must be visible width (4), not raw count
+        let headers = ["H", "N"]
+        let rows = [["\u{1b}[31mAAAA\u{1b}[0m", "B"]]
+
+        let captured = captureOutput {
+            printAsciiTable(rows: rows, headers: headers)
+        }
+
+        // Expected borders: first column width 4 (visible), second width 1
+        let expectedBorder = "+" + String(repeating: "-", count: 6) + "+" + String(repeating: "-", count: 3) + "+"
+        XCTAssertTrue(captured.contains(expectedBorder), "Border should be sized from visible width: got \(captured)")
+
+        let lines = captured.components(separatedBy: "\n").filter { !$0.isEmpty }
+        for line in lines {
+            let visible = stripAnsi(line).count
+            XCTAssertEqual(visible, expectedBorder.count, "Every printed line should have the border's visible width: \(line)")
+        }
+    }
+
+    func testDisplayTaskDetailBorderMatchesEffectiveWidth() {
+        let store = TaskStore(filePath: testFilePath)
+        let task = store.add(title: "Short title", description: "")
+
+        let captured = captureOutput {
+            displayTaskDetail(task: task, maxWidth: 40)
+        }
+
+        let lines = captured.components(separatedBy: "\n").filter { !$0.isEmpty }
+        let borderLines = lines.filter { $0.hasPrefix("+") && $0.hasSuffix("+") && $0.contains("-") }
+        XCTAssertEqual(borderLines.count, 2, "Expected top and bottom border lines")
+        for border in borderLines {
+            XCTAssertEqual(stripAnsi(border).count, 40, "Border should match effective width")
+            XCTAssertEqual(border.count, 40, "Border has no escape sequences — raw count should match")
+        }
+    }
+
+    // MARK: - visibleWidth Unit Tests
+
+    func testVisibleWidthPlainText() {
+        XCTAssertEqual(visibleWidth("hello"), 5)
+        XCTAssertEqual(visibleWidth(""), 0)
+        XCTAssertEqual(visibleWidth("a b c"), 5)
+    }
+
+    func testVisibleWidthIgnoresAnsiSequences() {
+        XCTAssertEqual(visibleWidth("\u{1b}[31mred\u{1b}[0m"), 3)
+        XCTAssertEqual(visibleWidth("\u{1b}[38;5;73myellow\u{1b}[0m"), 6)
+        XCTAssertEqual(visibleWidth("\u{1b}[1m\u{1b}[4mfoo\u{1b}[0m"), 3)
+    }
+
+    func testVisibleWidthSequencesInsideWords() {
+        XCTAssertEqual(visibleWidth("foo\u{1b}[31mbar\u{1b}[0mz"), 7)
+        XCTAssertEqual(visibleWidth("a\u{1b}[38;5;73mb\u{1b}[0mc"), 3)
+    }
+
+    func testVisibleWidthEmptyAndSingleChar() {
+        XCTAssertEqual(visibleWidth(""), 0)
+        XCTAssertEqual(visibleWidth("x"), 1)
+    }
 }
 
 final class StatsTests: XCTestCase {
@@ -1838,4 +1969,23 @@ func captureOutput(_ closure: () -> Void) -> String {
     let data = pipe.fileHandleForReading.readDataToEndOfFile()
     try? pipe.fileHandleForReading.close()
     return String(data: data, encoding: .utf8) ?? ""
+}
+
+// Helper to strip ANSI CSI escape sequences (ESC [ ... final byte) from a line
+func stripAnsi(_ text: String) -> String {
+    let scalars = Array(text.unicodeScalars)
+    var result = String()
+    var index = 0
+    while index < scalars.count {
+        if scalars[index].value == 0x1b && index + 1 < scalars.count && scalars[index + 1].value == 0x5b {
+            var scannedIdx = index + 2
+            while scannedIdx < scalars.count && !(0x40...0x7e).contains(scalars[scannedIdx].value) { scannedIdx += 1 }
+            if scannedIdx < scalars.count { scannedIdx += 1 }
+            index = scannedIdx
+            continue
+        }
+        result.append(Character(scalars[index]))
+        index += 1
+    }
+    return result
 }

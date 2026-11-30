@@ -21,6 +21,72 @@ func getTerminalWidth(override width: Int? = nil) -> Int {
     return 80
 }
 
+// MARK: - Visible Width Helpers
+
+/// Returns the number of visible characters in `text`, ignoring ANSI CSI escape
+/// sequences (ESC [ ... final-byte 0x40-0x7E). Each remaining UnicodeScalar counts as 1.
+func visibleWidth(_ text: String) -> Int {
+    let scalars = Array(text.unicodeScalars)
+    var width = 0
+    var index = 0
+    while index < scalars.count {
+        if scalars[index].value == 0x1b {
+            if index + 1 < scalars.count && scalars[index + 1].value == 0x5b {
+                // Found an ESC [ — scan for the final byte (0x40-0x7E)
+                var scannedIdx = index + 2
+                while scannedIdx < scalars.count {
+                    let byteValue = scalars[scannedIdx].value
+                    if byteValue >= 0x40 && byteValue <= 0x7e { break }
+                    scannedIdx += 1
+                }
+                if scannedIdx < scalars.count { scannedIdx += 1 }
+                index = scannedIdx
+                continue
+            }
+        }
+        width += 1
+        index += 1
+    }
+    return width
+}
+
+/// Splits `text` into (head, tail) such that head's visible width does not exceed
+/// `maxWidth`. Prefers to break at the last visible space in the head (the space is
+/// excluded from the head and stripped from the tail). Never splits inside an ANSI CSI
+/// escape sequence. Escape sequences attached to the head are kept with the head.
+func splitVisible(_ text: String, maxWidth: Int) -> (head: String, tail: String) {
+    let scalars = Array(text.unicodeScalars)
+    var width = 0
+    var lastSpace: Int?
+    var index = 0
+    while index < scalars.count {
+        if scalars[index].value == 0x1b && index + 1 < scalars.count && scalars[index + 1].value == 0x5b {
+            var scannedIdx = index + 2
+            while scannedIdx < scalars.count {
+                let byteValue = scalars[scannedIdx].value
+                if byteValue >= 0x40 && byteValue <= 0x7e { break }
+                scannedIdx += 1
+            }
+            if scannedIdx < scalars.count { scannedIdx += 1 }
+            index = scannedIdx
+            continue
+        }
+        if width + 1 > maxWidth {
+            // Would exceed the limit — cut at the last space (exclusive) or here
+            var cut = lastSpace ?? index
+            if cut == 0 { cut = 1 } // never produce an empty head (degenerate maxWidth)
+            return (String(scalars[..<cut].map(Character.init)), String(scalars[cut...].map(Character.init)).trimmingCharacters(in: .whitespaces))
+        }
+        if scalars[index].value == 0x20 { // space
+            lastSpace = index
+        }
+        width += 1
+        index += 1
+    }
+    let cut = lastSpace ?? scalars.count
+    return (String(scalars[..<cut].map(Character.init)), String(scalars[cut...].map(Character.init)).trimmingCharacters(in: .whitespaces))
+}
+
 // MARK: - Display Formatting
 
 func printHeader(_ title: String, separatorSize: Int = 13) {
@@ -32,10 +98,10 @@ func printAsciiTable(rows: [[String]], headers: [String]) {
     guard !rows.isEmpty && !headers.isEmpty else { return }
 
     // Calculate column widths
-    var columnWidths = headers.map { $0.count }
+    var columnWidths = headers.map { visibleWidth($0) }
     for row in rows {
         for (index, cell) in row.enumerated() where index < columnWidths.count {
-            columnWidths[index] = max(columnWidths[index], cell.count)
+            columnWidths[index] = max(columnWidths[index], visibleWidth(cell))
         }
     }
 
@@ -67,7 +133,7 @@ private func printTableRow(_ row: [String], columnWidths: [Int], isHeader: Bool)
 
     let formatted = cells.enumerated().map { (index, cell) in
         let width = columnWidths[index]
-        let padding = " ".padding(toLength: width - cell.count, withPad: " ", startingAt: 0)
+        let padding = " ".padding(toLength: width - visibleWidth(cell), withPad: " ", startingAt: 0)
         return " \(cell)\(padding) "
     }
 
@@ -89,7 +155,7 @@ func displayTaskDetail(task: Task, maxWidth: Int? = nil) {
     // Format title line with ID right-aligned
     let titleText = "\(status) \(task.title)"
     let idText = "#\(task.id)"
-    let contentLength = titleText.count + idText.count + 1  // +1 for space
+    let contentLength = visibleWidth(titleText) + visibleWidth(idText) + 1  // +1 for space
     let padding = String(repeating: " ", count: max(0, borderWidth - 2 - contentLength))
     print("| \(titleText) \(padding)\(idText) |")
 
@@ -137,7 +203,7 @@ func printWrappedText(_ text: String, maxWidth: Int, indent: String) {
     for word in words {
         if line.isEmpty {
             line = word.description
-        } else if line.count + 1 + word.count <= maxWidth - indent.count {
+        } else if visibleWidth(line) + 1 + visibleWidth(word.description) <= maxWidth - visibleWidth(indent) {
             line = line + " " + word.description
         } else {
             print(indent + line)
@@ -197,28 +263,28 @@ func displayTaskLine(task: Task, pinStr: String, agentStr: String, options: Task
         content += tagStr
     }
 
-    // Calculate available width for content
-    let contentWidth = terminalWidth - prefix.count
+    // Calculate available width for content (visible width, ignoring ANSI codes)
+    let contentWidth = terminalWidth - visibleWidth(prefix)
     let wrapIndent = "      "
 
-    if content.count <= contentWidth {
+    if visibleWidth(content) <= contentWidth {
         print(prefix + content)
     } else {
         // Wrap the content onto multiple lines
-        printWrappedTaskContent(content, availableWidth: contentWidth, prefix: prefix, wrapIndent: wrapIndent)
+        printWrappedTaskContent(content, availableWidth: contentWidth, prefix: prefix, wrapIndent: wrapIndent, terminalWidth: terminalWidth)
     }
 }
 
-func printWrappedTaskContent(_ content: String, availableWidth: Int, prefix: String, wrapIndent: String) {
+func printWrappedTaskContent(_ content: String, availableWidth: Int, prefix: String, wrapIndent: String, terminalWidth: Int) {
     let words = content.split(separator: " ", omittingEmptySubsequences: false)
     var line = ""
-    let continuationWidth = getTerminalWidth() - wrapIndent.count
+    let continuationWidth = terminalWidth - visibleWidth(wrapIndent)
     var isFirstLine = true
 
     for word in words {
         if line.isEmpty {
             line = word.description
-        } else if line.count + 1 + word.count <= availableWidth {
+        } else if visibleWidth(line) + 1 + visibleWidth(word.description) <= availableWidth {
             line = line + " " + word.description
         } else {
             if isFirstLine {
@@ -228,11 +294,24 @@ func printWrappedTaskContent(_ content: String, availableWidth: Int, prefix: Str
                 print(wrapIndent + line)
             }
             line = word.description
-            // Word itself is too long - wrap it
-            while line.count > continuationWidth {
-                let breakPoint = findWordBreak(line, at: continuationWidth)
-                let chunk = String(line.prefix(breakPoint))
-                line = String(line.suffix(line.count - breakPoint)).trimmingCharacters(in: .whitespaces)
+        }
+
+        // Chop a word that is too long for its position. Width depends on the
+        // current line: the first line uses the available width, later lines the
+        // continuation width (wrapIndent is narrower than prefix).
+        let chopWidth = isFirstLine ? availableWidth : continuationWidth
+        var firstChunkPrinted = false
+        while visibleWidth(line) > chopWidth {
+            let (chunk, remainder) = splitVisible(line, maxWidth: chopWidth)
+            line = remainder
+            if isFirstLine && !firstChunkPrinted {
+                // First line chunks print with the prefix, like a line print.
+                // Once printed, the first line is "used": later fragments
+                // print as continuation lines with wrapIndent.
+                print(prefix + chunk)
+                isFirstLine = false
+                firstChunkPrinted = true
+            } else {
                 print(wrapIndent + chunk)
             }
         }
@@ -245,21 +324,6 @@ func printWrappedTaskContent(_ content: String, availableWidth: Int, prefix: Str
             print(wrapIndent + line)
         }
     }
-}
-
-func findWordBreak(_ text: String, at maxWidth: Int) -> Int {
-    if text.count <= maxWidth {
-        return text.count
-    }
-
-    let prefix = text.prefix(maxWidth)
-    // Find the last space before maxWidth
-    if let lastSpace = prefix.lastIndex(of: " ") {
-        return prefix.distance(from: prefix.startIndex, to: lastSpace)
-    }
-
-    // No space found, break at max width
-    return maxWidth
 }
 
 func displayTasksSection(_ tasksToShow: [Task], showPin: Bool, options: TaskDisplayOptions, width: Int? = nil) {
