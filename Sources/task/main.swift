@@ -531,21 +531,41 @@ if args["--help"] != nil {
         }
 
     case "done", "complete":
-        guard let idStr = args["id"], let id = Int(idStr) else {
-            print("Error: task ID is required")
-            exit(1)
+        if let idStr = args["id"] {
+            guard let id = Int(idStr) else {
+                print("Error: task ID is required")
+                exit(1)
+            }
+
+            if store.done(id: id) {
+                // Check if task is now completed or uncompleted
+                let task = store.getTask(id: id)
+                if task?.completed ?? false {
+                    print("Completed task #\(id)")
+                } else {
+                    print("Uncompleted task #\(id)")
+                }
+            } else {
+                print("Error: task #\(id) not found")
+                exit(1)
+            }
+            break
         }
 
-        if store.done(id: id) {
-            // Check if task is now completed or uncompleted
-            let task = store.getTask(id: id)
-            if task?.completed ?? false {
-                print("Completed task #\(id)")
+        switch selectTaskToComplete(store: store) {
+        case .selected(let task):
+            if store.done(id: task.id) {
+                print("Completed task #\(task.id)")
             } else {
-                print("Uncompleted task #\(id)")
+                print("Error: task #\(task.id) not found")
+                exit(1)
             }
-        } else {
-            print("Error: task #\(id) not found")
+        case .cancelled:
+            exit(0)
+        case .noTasks:
+            exit(0)
+        case .notTTY:
+            print("Error: interactive selection requires a terminal")
             exit(1)
         }
 
