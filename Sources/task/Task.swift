@@ -34,9 +34,4 @@ struct Task {
 struct Reminder {
     let id: Int
     let text: String
-
-    init(id: Int, text: String) {
-        self.id = id
-        self.text = text
-    }
 }

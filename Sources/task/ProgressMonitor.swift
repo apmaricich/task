@@ -5,9 +5,9 @@ import Darwin
 
 // Monitor task completion progress and display a visual progress bar
 class ProgressMonitor {
-    // State machine: running → completed | interrupted
+    // State machine: running → completed
     enum State {
-        case running, completed, interrupted
+        case running, completed
     }
 
     // Snapshot of progress at any given moment
@@ -18,14 +18,6 @@ class ProgressMonitor {
         let filledBlocks: Int
         let emptyBlocks: Int
         let progressBar: String
-    }
-
-    // Protocol for side effects (printing, sleeping, exiting)
-    enum TerminalAction {
-        case printLine(String)
-        case sleep(seconds: Double)
-        case exit(exitCode: Int)
-        case interrupt
     }
 
     // Errors that can occur during monitoring

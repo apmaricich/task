@@ -455,53 +455,6 @@ final class TaskStoreTests: XCTestCase {
         XCTAssertFalse(result)
     }
 
-    // MARK: - Unbacklog Task Tests
-
-    func testUnbacklogRemovesBacklogTag() {
-        let task = store.add(title: "Test", description: "", tags: ["#backlog"])
-        store.setConfigTags("backlogTags", tags: ["#backlog"])
-
-        let result = store.unbacklog(id: task.id)
-        XCTAssertTrue(result)
-
-        let retrieved = store.getTask(id: task.id)
-        XCTAssertTrue(retrieved?.tags.isEmpty ?? true)
-    }
-
-    func testUnbacklogAddsBacklogTag() {
-        let task = store.add(title: "Test", description: "")
-        store.setConfigTags("backlogTags", tags: ["#backlog"])
-
-        let result = store.unbacklog(id: task.id)
-        XCTAssertFalse(result)
-
-        let retrieved = store.getTask(id: task.id)
-        XCTAssertEqual(retrieved?.tags, ["#backlog"])
-    }
-
-    func testUnbacklogMultipleTags() {
-        let task = store.add(title: "Test", description: "", tags: ["#backlog", "#someday", "#important"])
-        store.setConfigTags("backlogTags", tags: ["#backlog", "#someday"])
-
-        let result = store.unbacklog(id: task.id)
-        XCTAssertTrue(result)
-
-        let retrieved = store.getTask(id: task.id)
-        XCTAssertEqual(retrieved?.tags, ["#important"])
-    }
-
-    func testUnbacklogNonExistent() {
-        store.setConfigTags("backlogTags", tags: ["#backlog"])
-        let result = store.unbacklog(id: 999)
-        XCTAssertFalse(result)
-    }
-
-    func testUnbacklogNoBacklogTagsConfigured() {
-        let task = store.add(title: "Test", description: "")
-        let result = store.unbacklog(id: task.id)
-        XCTAssertFalse(result)
-    }
-
     // MARK: - Pin Task Tests
 
     func testGetPinTagsEmpty() {
@@ -1161,7 +1114,7 @@ final class TaskStoreTests: XCTestCase {
         }
 
         do {
-            let _ = try doesBranchExist("branch with spaces")
+            _ = try doesBranchExist("branch with spaces")
             XCTFail("Expected invalid branch name error")
         } catch GitError.invalidBranchName(let name) {
             XCTAssertEqual(name, "branch with spaces")
@@ -2218,6 +2171,38 @@ final class TagCommandTests: XCTestCase {
         }
 
         XCTAssertTrue(captured.contains("..."), "Truncated display should show ellipsis")
+    }
+
+    // MARK: - Reminder Parse Tests
+
+    func testParseArgumentsReminderBareNumericId() {
+        let args = parseArguments(["task", "reminder", "5"])
+        XCTAssertEqual(args["id"], "5")
+        XCTAssertNil(args["text"])
+    }
+
+    func testParseArgumentsReminderAddText() {
+        let args = parseArguments(["task", "reminder", "add", "hello"])
+        XCTAssertEqual(args["text"], "add hello")
+        XCTAssertNil(args["id"])
+    }
+
+    func testParseArgumentsReminderDeleteId() {
+        let args = parseArguments(["task", "reminder", "delete", "5"])
+        XCTAssertEqual(args["text"], "delete")
+        XCTAssertEqual(args["id"], "5")
+    }
+
+    func testParseArgumentsReminderNumericTextUnchanged() {
+        let args = parseArguments(["task", "reminder", "5", "something"])
+        XCTAssertEqual(args["text"], "5 something")
+        XCTAssertNil(args["id"])
+    }
+
+    func testParseArgumentsReminderAddNumericText() {
+        let args = parseArguments(["task", "reminder", "add", "5"])
+        XCTAssertEqual(args["text"], "add 5")
+        XCTAssertNil(args["id"])
     }
 }
 

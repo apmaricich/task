@@ -430,40 +430,6 @@ class TaskStore {
         return hadBacklogTag
     }
 
-    func unbacklog(id: Int) -> Bool {
-        var store = loadStore()
-        var tasks = store["tasks"] as? [[String: Any]] ?? []
-        let index = tasks.firstIndex { $0["id"] as? Int == id }
-
-        guard let index = index else { return false }
-
-        let backlogTags = getBacklogTags()
-        guard !backlogTags.isEmpty else { return false }
-
-        var tags = tasks[index]["tags"] as? [String] ?? []
-        let hadBacklogTag = tags.contains(where: { backlogTags.contains($0) })
-
-        // For each backlog tag, toggle: remove if present, add if absent
-        for backlogTag in backlogTags {
-            if tags.contains(backlogTag) {
-                tags.remove(at: tags.firstIndex(of: backlogTag)!)
-            } else {
-                tags.append(backlogTag)
-            }
-        }
-
-        if tags.isEmpty {
-            tasks[index].removeValue(forKey: "tags")
-        } else {
-            tasks[index]["tags"] = tags
-        }
-        tasks[index]["updatedDate"] = Date().timeIntervalSince1970
-
-        store["tasks"] = tasks
-        saveStore(store)
-        return hadBacklogTag
-    }
-
     func pinTask(id: Int) -> Bool {
         var store = loadStore()
         var tasks = store["tasks"] as? [[String: Any]] ?? []

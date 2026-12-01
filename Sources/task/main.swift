@@ -12,69 +12,101 @@ func parseArguments(_ arguments: [String] = CommandLine.arguments) -> [String: S
         let arg = args.removeFirst()
 
         if arg == "--title" || arg == "-t" {
-            if !args.isEmpty {
-                result["--title"] = args.removeFirst()
+            if let value = takeValue(&args) {
+                result["--title"] = value
             }
         } else if arg == "--description" || arg == "-d" {
             if result["command"] == "list" || args.isEmpty {
                 result[arg] = ""
-            } else {
-                result["--description"] = args.removeFirst()
+            } else if let value = takeValue(&args) {
+                result["--description"] = value
             }
         } else if arg == "--tag" || arg == "-T" {
-            if !args.isEmpty {
-                let tagValue = args.removeFirst()
-                if result["--tag"] == nil {
-                    result["--tag"] = tagValue
-                } else {
-                    result["--tag"] = result["--tag"]! + "," + tagValue
-                }
+            if let value = takeValue(&args) {
+                appendTagValue(value, to: &result)
             }
         } else if arg == "--all" || arg == "-a" {
             result["all"] = "true"
         } else if arg == "--file" || arg == "-f" {
-            if !args.isEmpty {
-                result["--file"] = args.removeFirst()
+            if let value = takeValue(&args) {
+                result["--file"] = value
             }
         } else if arg == "--width" || arg == "-W" {
-            if !args.isEmpty {
-                result["--width"] = args.removeFirst()
+            if let value = takeValue(&args) {
+                result["--width"] = value
             }
         } else if arg == "--help" || arg == "-h" {
             result["--help"] = ""
-        } else if result["command"] == nil {
-            result["command"] = arg
-        } else if result["command"] == "add" && result["--title"] == nil {
-            result["--title"] = arg
-        } else if result["command"] == "config" && result["id"] == nil {
-            result["id"] = arg
-        } else if result["command"] == "config" && result["id"] != nil && result["value"] == nil {
-            result["value"] = arg
-        } else if result["command"] == "command" && result["id"] == nil {
-            result["id"] = arg
-        } else if result["command"] == "tag" || result["command"] == "untag" {
-            if result["id"] == nil {
-                result["id"] = arg
-            } else if result["tag"] == nil {
-                result["tag"] = arg
-            }
-        } else if result["command"] == "reminder" {
-            if result["text"] == nil {
-                // First arg after reminder is the subcommand
-                result["text"] = arg
-            } else if result["text"] == "delete" && arg.allSatisfy({ $0.isNumber }) {
-                // "delete" subcommand with a numeric ID
-                result["id"] = arg
-            } else {
-                // Append to text for "add" subcommand
-                result["text"] = result["text"]! + " " + arg
-            }
         } else {
-            result["id"] = arg
+            handleCommandArg(arg, remainingArgs: args, result: &result)
         }
     }
 
     return result
+}
+
+/// Handles a non-flag argument: the command itself, or a trailing argument after the command.
+func handleCommandArg(_ arg: String, remainingArgs: [String], result: inout [String: String]) {
+    if result["command"] == nil {
+        result["command"] = arg
+    } else if result["command"] == "add" && result["--title"] == nil {
+        result["--title"] = arg
+    } else if result["command"] == "config" && result["id"] == nil {
+        result["id"] = arg
+    } else if result["command"] == "config" && result["id"] != nil && result["value"] == nil {
+        result["value"] = arg
+    } else if result["command"] == "command" && result["id"] == nil {
+        result["id"] = arg
+    } else if result["command"] == "tag" || result["command"] == "untag" {
+        if result["id"] == nil {
+            result["id"] = arg
+        } else if result["tag"] == nil {
+            result["tag"] = arg
+        }
+    } else if result["command"] == "reminder" {
+        parseReminderArg(arg, remainingArgs: remainingArgs, result: &result)
+    } else {
+        result["id"] = arg
+    }
+}
+
+/// Removes and returns the next argument, or nil if none remain.
+func takeValue(_ args: inout [String]) -> String? {
+    if args.isEmpty {
+        return nil
+    }
+    return args.removeFirst()
+}
+
+/// Appends a tag value to the accumulated --tag string, comma-separated.
+func appendTagValue(_ value: String, to result: inout [String: String]) {
+    if result["--tag"] == nil {
+        result["--tag"] = value
+    } else {
+        result["--tag"] = result["--tag"]! + "," + value
+    }
+}
+
+/// Handles the arguments following the `reminder` subcommand. A bare numeric id as the only
+/// trailing argument deletes that reminder (id only, no text). Otherwise the first argument
+/// is the text ("add", "delete", or anything else); "delete" followed by a numeric id sets
+/// the id; any other text is appended to the running text.
+func parseReminderArg(_ arg: String, remainingArgs: [String], result: inout [String: String]) {
+    if result["text"] == nil {
+        if arg.allSatisfy({ $0.isNumber }) && remainingArgs.isEmpty {
+            // Bare numeric id as the only argument — treat as delete
+            result["id"] = arg
+        } else {
+            // First arg after reminder is the subcommand / text
+            result["text"] = arg
+        }
+    } else if result["text"] == "delete" && arg.allSatisfy({ $0.isNumber }) {
+        // "delete" subcommand with a numeric ID
+        result["id"] = arg
+    } else {
+        // Append to text for "add" subcommand
+        result["text"] = result["text"]! + " " + arg
+    }
 }
 
 // MARK: - Input Prompting
@@ -83,21 +115,6 @@ func prompt(_ message: String) -> String {
     print(message, terminator: "")
     let input = readLine() ?? ""
     return input
-}
-
-// MARK: - Tag Parsing
-
-func parseTags(_ tagsStr: String) -> [String] {
-    return tagsStr
-        .split(separator: ",")
-        .map { $0.trimmingCharacters(in: .whitespaces) }
-        .map { tag in
-            if tag.hasPrefix("#") {
-                return tag
-            }
-            return "#" + tag
-        }
-        .filter { !$0.isEmpty }
 }
 
 // MARK: - Config Command
@@ -465,10 +482,6 @@ if args["--help"] != nil {
             let pinnedTasks = tasksToShow.filter { task in
                 !pinTags.isEmpty && task.tags.contains(where: { pinTags.contains($0) })
             }
-            _ = tasksToShow.filter { task in
-                pinnedTasks.contains(where: { $0.id == task.id }) == false
-            }
-
             // Print header with pin count and backlog count
             let pinCount = pinnedTasks.count
             let headerTitle = "Tasks: (\(yellow)\(header.uncompleted)\(reset), \(green)\(header.completed)\(reset))"
