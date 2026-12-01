@@ -242,7 +242,10 @@ func formatTaskTags(tags: [String], tagDisplayLimit: Int) -> String {
 
 func displayTaskLine(task: Task, pinStr: String, agentStr: String, options: TaskDisplayOptions, width: Int? = nil) {
     let status = task.completed ? "[x]" : "[ ]"
-    let tagStr = formatTaskTags(tags: task.tags, tagDisplayLimit: options.tagDisplayLimit)
+    // Agent tags are already conveyed by the orange highlight and '>' indicator,
+    // so they are omitted from the tag list; the limit applies to remaining tags.
+    let visibleTags = task.tags.filter { !options.agentTags.contains($0) }
+    let tagStr = formatTaskTags(tags: visibleTags, tagDisplayLimit: options.tagDisplayLimit)
     let terminalWidth = getTerminalWidth(override: width)
 
     let prefix = "  \(status) \(pinStr)#\(task.id) "

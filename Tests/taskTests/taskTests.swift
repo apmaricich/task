@@ -587,6 +587,85 @@ final class TaskStoreTests: XCTestCase {
         XCTAssertTrue(captured.contains("Regular task"), "Regular task title should be displayed")
     }
 
+    func testDisplayListOmitsAgentTagsButKeepsHighlights() {
+        let store = TaskStore(filePath: testFilePath)
+        let task = store.add(title: "Agent work", description: "", tags: ["#agent", "#other"])
+
+        let options = TaskDisplayOptions(
+            sortField: "completed",
+            displayLimit: 0,
+            tagDisplayLimit: 0,
+            pinTags: [],
+            agentTags: ["#agent"],
+            showDescription: false,
+            width: nil
+        )
+
+        let captured = captureOutput {
+            displayTaskList(tasks: [task], options: options)
+        }
+        // Agent tag must not appear as cyan text
+        XCTAssertFalse(captured.contains("#agent"), "Agent tag should not be printed in list output")
+        // Other tags still shown
+        XCTAssertTrue(captured.contains("#other"), "Non-agent tag should still be displayed")
+        // Highlight and indicator unchanged
+        XCTAssertTrue(captured.contains("\u{1b}[38;5;208m"), "Agent task should use orange color code")
+        XCTAssertTrue(captured.contains("\u{1b}[32m>"), "Agent task should have green '>' indicator")
+        XCTAssertTrue(captured.contains("Agent work"), "Agent task title should be displayed")
+    }
+
+    func testDisplayListTagDisplayLimitAppliesToNonAgentTags() {
+        let store = TaskStore(filePath: testFilePath)
+        let task = store.add(title: "Many tags", description: "", tags: ["#t1", "#t2", "#t3", "#t4", "#agent"])
+
+        let options = TaskDisplayOptions(
+            sortField: "completed",
+            displayLimit: 0,
+            tagDisplayLimit: 3,
+            pinTags: [],
+            agentTags: ["#agent"],
+            showDescription: false,
+            width: nil
+        )
+
+        let captured = captureOutput {
+            displayTaskList(tasks: [task], options: options)
+        }
+
+        // Agent tag omitted; first 3 non-agent tags shown with truncation marker
+        XCTAssertFalse(captured.contains("#agent"), "Agent tag should not be printed")
+        XCTAssertTrue(captured.contains("#t1"), "First non-agent tag should be displayed")
+        XCTAssertTrue(captured.contains("#t2"), "Second non-agent tag should be displayed")
+        XCTAssertTrue(captured.contains("#t3"), "Third non-agent tag should be displayed")
+        XCTAssertFalse(captured.contains("#t4"), "Fourth non-agent tag should be truncated")
+        XCTAssertTrue(captured.contains("..."), "Truncation marker should be shown")
+    }
+
+    func testDisplayListNonAgentTaskUnchangedWithAgentTagsConfig() {
+        let store = TaskStore(filePath: testFilePath)
+        let task = store.add(title: "Regular task", description: "", tags: ["#one", "#two"])
+
+        let options = TaskDisplayOptions(
+            sortField: "completed",
+            displayLimit: 0,
+            tagDisplayLimit: 0,
+            pinTags: [],
+            agentTags: ["#agent"],
+            showDescription: false,
+            width: nil
+        )
+
+        let captured = captureOutput {
+            displayTaskList(tasks: [task], options: options)
+        }
+
+        XCTAssertTrue(captured.contains("#one"), "First tag should be displayed")
+        XCTAssertTrue(captured.contains("#two"), "Second tag should be displayed")
+        XCTAssertFalse(captured.contains("\u{1b}[38;5;208m"), "Non-agent task should not use orange")
+        XCTAssertFalse(captured.contains("\u{1b}[32m>"), "Non-agent task should not have '>' indicator")
+        XCTAssertTrue(captured.contains("Regular task"), "Regular task title should be displayed")
+    }
+
     // MARK: - Backlog Tag Tests
 
     func testGetBacklogTagsEmpty() {
