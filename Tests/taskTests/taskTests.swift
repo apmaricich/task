@@ -2070,6 +2070,155 @@ final class TagCommandTests: XCTestCase {
         XCTAssertNotNil(raw)
         XCTAssertNil(raw?["tags"])
     }
+
+    // MARK: - List --all Flag Tests
+
+    func testParseArgumentsAllFlagLong() {
+        let args = parseArguments(["task", "list", "--all"])
+        XCTAssertEqual(args["all"], "true")
+    }
+
+    func testParseArgumentsAllFlagShort() {
+        let args = parseArguments(["task", "ls", "-a"])
+        XCTAssertEqual(args["all"], "true")
+    }
+
+    func testParseArgumentsAllFlagAloneDefaultsCommandToNil() {
+        // `task --all` (bare): command is not set by the parser; main falls back to "list"
+        let args = parseArguments(["task", "--all"])
+        XCTAssertEqual(args["all"], "true")
+        XCTAssertNil(args["command"])
+    }
+
+    func testParseArgumentsAllFlagWithSubcommand() {
+        let args = parseArguments(["task", "view", "#tag", "--all"])
+        XCTAssertEqual(args["all"], "true")
+        XCTAssertEqual(args["command"], "view")
+        XCTAssertEqual(args["id"], "#tag")
+    }
+
+    func testFilterListTasksHidesBacklogByDefault() {
+        let task = store.add(title: "Regular", description: "")
+        store.add(title: "Backlog", description: "", tags: ["#backlog"])
+        let tasks = store.list()
+
+        let result = filterListTasks(tasks: tasks, backlogTags: ["#backlog"], showBacklog: false, showCompleted: true)
+        XCTAssertEqual(result.map { $0.id }, [task.id])
+    }
+
+    func testFilterListTasksShowsBacklogWhenEnabled() {
+        store.add(title: "Regular", description: "")
+        store.add(title: "Backlog", description: "", tags: ["#backlog"])
+        let tasks = store.list()
+
+        let result = filterListTasks(tasks: tasks, backlogTags: ["#backlog"], showBacklog: true, showCompleted: true)
+        XCTAssertEqual(result.count, 2)
+    }
+
+    func testFilterListTasksHidesCompletedWhenDisabled() {
+        let task = store.add(title: "Done", description: "")
+        store.done(id: task.id)
+        let tasks = store.list()
+
+        let result = filterListTasks(tasks: tasks, backlogTags: [], showBacklog: false, showCompleted: false)
+        XCTAssertTrue(result.isEmpty)
+    }
+
+    func testFilterListTasksKeepsCompletedWhenEnabled() {
+        let task = store.add(title: "Done", description: "")
+        store.done(id: task.id)
+        let tasks = store.list()
+
+        let result = filterListTasks(tasks: tasks, backlogTags: [], showBacklog: false, showCompleted: true)
+        XCTAssertEqual(result.count, 1)
+    }
+
+    func testFilterListTasksAllShownWhenAllFlagsSet() {
+        // Mirrors the list path with --all: showBacklog and showCompleted are forced on
+        let completed = store.add(title: "Done", description: "", tags: ["#backlog"])
+        store.done(id: completed.id)
+        store.add(title: "Open", description: "")
+        let tasks = store.list()
+
+        let result = filterListTasks(tasks: tasks, backlogTags: ["#backlog"], showBacklog: true, showCompleted: true)
+        XCTAssertEqual(result.count, 2)
+    }
+
+    func testComputeListHeaderHiddenBacklogSuffix() {
+        store.add(title: "Regular open", description: "")
+        store.add(title: "Regular done", description: "")
+        let done = store.list().first { $0.title == "Regular done" }!
+        store.done(id: done.id)
+        store.add(title: "Backlog open", description: "", tags: ["#backlog"])
+
+        let tasks = store.list()
+        let header = computeListHeader(tasks: tasks, backlogTags: ["#backlog"], showBacklog: false)
+
+        XCTAssertEqual(header.uncompleted, 1)
+        XCTAssertEqual(header.completed, 1)
+        XCTAssertEqual(header.hiddenBacklog, 1)
+    }
+
+    func testComputeListHeaderNoBacklogSuffixWhenShowingBacklog() {
+        // With --all (showBacklog: true), the backlog suffix is omitted and counts include backlog tasks
+        store.add(title: "Regular open", description: "")
+        store.add(title: "Backlog done", description: "", tags: ["#backlog"])
+        let done = store.list().first { $0.title == "Backlog done" }!
+        store.done(id: done.id)
+
+        let tasks = store.list()
+        let header = computeListHeader(tasks: tasks, backlogTags: ["#backlog"], showBacklog: true)
+
+        XCTAssertEqual(header.uncompleted, 1)
+        XCTAssertEqual(header.completed, 1)
+        XCTAssertEqual(header.hiddenBacklog, 0)
+    }
+
+    func testListAllOptionsRenderFullSet() {
+        // With --all, displayLimit/tagDisplayLimit are forced to 0 — the options used by the
+        // list path render the full set without "..." truncation.
+        store.add(title: "Open 1", description: "")
+        store.add(title: "Open 2", description: "")
+        let options = TaskDisplayOptions(
+            sortField: "completed",
+            displayLimit: 0,
+            tagDisplayLimit: 0,
+            pinTags: [],
+            agentTags: [],
+            showDescription: false,
+            width: nil
+        )
+
+        let captured = captureOutput {
+            displayTaskList(tasks: store.list(), options: options)
+        }
+
+        XCTAssertTrue(captured.contains("Open 1"))
+        XCTAssertTrue(captured.contains("Open 2"))
+        XCTAssertFalse(captured.contains("..."), "Full set should not be truncated with displayLimit 0")
+    }
+
+    func testListOptionsStillTruncateWithLimit() {
+        store.add(title: "Open 1", description: "")
+        store.add(title: "Open 2", description: "")
+        store.add(title: "Open 3", description: "")
+
+        let options = TaskDisplayOptions(
+            sortField: "completed",
+            displayLimit: 1,
+            tagDisplayLimit: 0,
+            pinTags: [],
+            agentTags: [],
+            showDescription: false,
+            width: nil
+        )
+
+        let captured = captureOutput {
+            displayTaskList(tasks: store.list(), options: options)
+        }
+
+        XCTAssertTrue(captured.contains("..."), "Truncated display should show ellipsis")
+    }
 }
 
 // Helper to capture stdout

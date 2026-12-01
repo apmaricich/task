@@ -2,8 +2,8 @@ import Foundation
 
 // MARK: - Argument Parsing
 
-func parseArguments() -> [String: String] {
-    var args = CommandLine.arguments
+func parseArguments(_ arguments: [String] = CommandLine.arguments) -> [String: String] {
+    var args = arguments
     args.removeFirst() // Remove executable name
 
     var result: [String: String] = [:]
@@ -295,6 +295,50 @@ func handleReminder(store: TaskStore, args: [String: String]) {
     }
 }
 
+// MARK: - List Display Helpers
+
+/// Applies the list-path visibility filters: backlog tasks are hidden unless showBacklog is
+/// true, and completed tasks are hidden unless showCompleted is true.
+func filterListTasks(tasks: [Task], backlogTags: [String], showBacklog: Bool, showCompleted: Bool) -> [Task] {
+    tasks.filter { task in
+        let hasBacklogTag = !backlogTags.isEmpty && task.tags.contains(where: { backlogTags.contains($0) })
+        if hasBacklogTag && !showBacklog {
+            return false
+        }
+        if task.completed && !showCompleted {
+            return false
+        }
+        return true
+    }
+}
+
+/// Counts and hidden-backlog total used for the list header.
+struct ListHeaderCounts {
+    let uncompleted: Int
+    let completed: Int
+    let hiddenBacklog: Int
+}
+
+/// Computes the counts and hidden-backlog total used for the list header. Counts are taken
+/// from the set of tasks visible before the completed-filter step (backlog tasks included
+/// when showBacklog is true), so they match what the header prints. The hidden backlog
+/// total is what the header suffix (`b<count>`) displays; it is 0 when backlog tasks are
+/// shown.
+func computeListHeader(tasks: [Task], backlogTags: [String], showBacklog: Bool) -> ListHeaderCounts {
+    let nonBacklogTasks = tasks.filter { task in
+        if backlogTags.isEmpty {
+            return true
+        }
+        let hasBacklogTag = task.tags.contains(where: { backlogTags.contains($0) })
+        return !hasBacklogTag || showBacklog
+    }
+    return ListHeaderCounts(
+        uncompleted: nonBacklogTasks.filter { !$0.completed }.count,
+        completed: nonBacklogTasks.filter { $0.completed }.count,
+        hiddenBacklog: tasks.count - nonBacklogTasks.count
+    )
+}
+
 // MARK: - Main
 
 let args = parseArguments()
@@ -402,32 +446,20 @@ if args["--help"] != nil {
             let red = "\u{1b}[38;5;167m"
             let reset = "\u{1b}[0m"
 
+            let showAll = args["all"] == "true"
             let sortField = store.getSortField()
-            let displayLimit = store.getDisplayLimit()
-            let tagDisplayLimit = store.getTagDisplayLimit()
+            let displayLimit = showAll ? 0 : store.getDisplayLimit()
+            let tagDisplayLimit = showAll ? 0 : store.getTagDisplayLimit()
             let pinTags = store.getPinTags()
             let backlogTags = store.getBacklogTags()
-            let showBacklog = store.getShowBacklog()
-            let showCompleted = store.getShowCompleted()
+            let showBacklog = showAll ? true : store.getShowBacklog()
+            let showCompleted = showAll ? true : store.getShowCompleted()
 
-            // Filter out backlog tasks unless showBacklog is true
-            let nonBacklogTasks = tasks.filter { task in
-                if backlogTags.isEmpty {
-                    return true
-                }
-                let hasBacklogTag = task.tags.contains(where: { backlogTags.contains($0) })
-                return !hasBacklogTag || showBacklog
-            }
+            // Header counts come from the set of tasks shown before the completed-filter step
+            let header = computeListHeader(tasks: tasks, backlogTags: backlogTags, showBacklog: showBacklog)
 
-            let nonBacklogUncompleted = nonBacklogTasks.filter { !$0.completed }.count
-            let nonBacklogCompleted = nonBacklogTasks.filter { $0.completed }.count
-            let backlogCount = tasks.count - nonBacklogTasks.count
-
-            // Filter out completed tasks if showCompleted is false
-            var tasksToShow = nonBacklogTasks
-            if !showCompleted {
-                tasksToShow = tasksToShow.filter { !$0.completed }
-            }
+            // Filter out backlog/completed tasks unless showAll/configs allow them
+            let tasksToShow = filterListTasks(tasks: tasks, backlogTags: backlogTags, showBacklog: showBacklog, showCompleted: showCompleted)
 
             // Separate pinned tasks from the rest
             let pinnedTasks = tasksToShow.filter { task in
@@ -439,8 +471,8 @@ if args["--help"] != nil {
 
             // Print header with pin count and backlog count
             let pinCount = pinnedTasks.count
-            let headerTitle = "Tasks: (\(yellow)\(nonBacklogUncompleted)\(reset), \(green)\(nonBacklogCompleted)\(reset))"
-            let backlogSuffix = backlogCount > 0 ? " \(red)b\(backlogCount)\(reset)" : ""
+            let headerTitle = "Tasks: (\(yellow)\(header.uncompleted)\(reset), \(green)\(header.completed)\(reset))"
+            let backlogSuffix = header.hiddenBacklog > 0 ? " \(red)b\(header.hiddenBacklog)\(reset)" : ""
             if pinCount > 0 {
                 printHeader(headerTitle + " \(red)*\(pinCount)\(reset)\(backlogSuffix)")
             } else {
