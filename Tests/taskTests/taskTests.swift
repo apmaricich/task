@@ -2321,3 +2321,118 @@ func stripAnsi(_ text: String) -> String {
     }
     return result
 }
+
+// MARK: - Editor Helpers Tests
+
+final class EditorHelpersTests: XCTestCase {
+    private func withEnv(_ keys: [String: String?], body: () -> Void) {
+        var saved: [String: String?] = [:]
+        for key in keys.keys {
+            saved[key] = ProcessInfo.processInfo.environment[key]
+        }
+        for (key, value) in keys {
+            if let value = value {
+                setenv(key, value, 1)
+            } else {
+                unsetenv(key)
+            }
+        }
+        defer {
+            for key in keys.keys {
+                if let original = saved[key] ?? nil {
+                    setenv(key, original, 1)
+                } else {
+                    unsetenv(key)
+                }
+            }
+        }
+        body()
+    }
+
+    func testResolveEditorCommandPrefersVisual() {
+        withEnv(["VISUAL": "/usr/bin/visual-editor", "EDITOR": "/usr/bin/editor-editor"]) {
+            XCTAssertEqual(resolveEditorCommand(), "/usr/bin/visual-editor")
+        }
+    }
+
+    func testResolveEditorCommandFallsBackToEditor() {
+        withEnv(["VISUAL": nil, "EDITOR": "/usr/bin/editor-editor"]) {
+            XCTAssertEqual(resolveEditorCommand(), "/usr/bin/editor-editor")
+        }
+    }
+
+    func testResolveEditorCommandDefaultsToVim() {
+        withEnv(["VISUAL": nil, "EDITOR": nil]) {
+            XCTAssertEqual(resolveEditorCommand(), "vim")
+        }
+    }
+
+    func testResolveEditorCommandTreatsEmptyValuesAsUnset() {
+        withEnv(["VISUAL": "   ", "EDITOR": "/usr/bin/editor-editor"]) {
+            XCTAssertEqual(resolveEditorCommand(), "/usr/bin/editor-editor")
+        }
+        withEnv(["VISUAL": "", "EDITOR": ""]) {
+            XCTAssertEqual(resolveEditorCommand(), "vim")
+        }
+    }
+
+    func testNormalizeTitleJoinsMultilineWithSingleSpace() {
+        XCTAssertEqual(
+            trimAndNormalizeFieldValue("Line one\nLine two\n\nLine three", forField: .title),
+            "Line one Line two Line three"
+        )
+    }
+
+    func testNormalizeTitleJoinsWhitespaceRunsWithSingleSpace() {
+        XCTAssertEqual(
+            trimAndNormalizeFieldValue("  Hello\t\n  world  ", forField: .title),
+            "Hello world"
+        )
+    }
+
+    func testNormalizeTitleHandlesCRLF() {
+        XCTAssertEqual(
+            trimAndNormalizeFieldValue("a\r\nb\rc", forField: .title),
+            "a b c"
+        )
+    }
+
+    func testNormalizeDescriptionPreservesInternalNewlines() {
+        XCTAssertEqual(
+            trimAndNormalizeFieldValue("line one\nline two\n\nline three\n", forField: .description),
+            "line one\nline two\n\nline three"
+        )
+    }
+
+    func testNormalizeDescriptionTrimsLeadingAndTrailingWhitespace() {
+        XCTAssertEqual(
+            trimAndNormalizeFieldValue("  line one\nline two  \n\n", forField: .description),
+            "line one\nline two"
+        )
+    }
+
+    func testNormalizeDescriptionTrimsTrailingNewlinesOnly() {
+        XCTAssertEqual(
+            trimAndNormalizeFieldValue("line one\n\n\n\n", forField: .description),
+            "line one"
+        )
+    }
+
+    func testIsEmptyTitleAfterNormalization() {
+        XCTAssertTrue(isEmptyTitle(""))
+        XCTAssertTrue(isEmptyTitle("   \n  "))
+        XCTAssertTrue(isEmptyTitle("\t\n\n"))
+        XCTAssertFalse(isEmptyTitle("a"))
+        XCTAssertFalse(isEmptyTitle("  a  "))
+    }
+
+    func testTempFilePathContainsFieldAndTaskId() {
+        let titlePath = tempFilePath(forTaskId: 42, field: .title)
+        let descPath = tempFilePath(forTaskId: 42, field: .description)
+        XCTAssertTrue(titlePath.contains("tasks-42-title"))
+        XCTAssertTrue(titlePath.hasSuffix(".edit"))
+        XCTAssertTrue(descPath.contains("tasks-42-description"))
+        XCTAssertTrue(descPath.hasSuffix(".edit"))
+        XCTAssertNotEqual(titlePath, descPath)
+    }
+}

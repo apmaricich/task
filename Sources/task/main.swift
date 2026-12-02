@@ -551,6 +551,24 @@ if args["--help"] != nil {
         }
 
         if title == nil && description == nil && updateTags == nil {
+            if isInteractiveTTY() {
+                guard let task = store.getTask(id: id) else {
+                    print("Error: task #\(id) not found")
+                    exit(1)
+                }
+                switch editTaskField(store: store, task: task) {
+                case .saved:
+                    print("Updated task #\(id)")
+                case .noChanges:
+                    print("No changes made")
+                case .cancelled:
+                    exit(0)
+                case .error(let message):
+                    print("Error: \(message)")
+                    exit(1)
+                }
+                break
+            }
             print("Error: at least one field (title, description, or tag) is required")
             exit(1)
         }

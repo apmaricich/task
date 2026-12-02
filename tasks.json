@@ -21,1101 +21,1121 @@
   },
   "tasks" : [
     {
+      "title" : "sort task by complete feature",
       "id" : 1,
-      "completed" : true,
       "description" : "",
-      "title" : "sort task by complete feature"
+      "completed" : true
     },
     {
-      "description" : "",
-      "id" : 2,
+      "completed" : true,
+      "title" : "visual update to sort",
       "completedDate" : 1793282877.4435391,
-      "completed" : true,
-      "title" : "visual update to sort"
-    },
-    {
-      "description" : "",
-      "title" : "add config command",
-      "completed" : true,
-      "id" : 3
-    },
-    {
-      "completed" : true,
-      "title" : "add created and completed timestamps",
-      "id" : 4,
+      "id" : 2,
       "description" : ""
     },
     {
+      "title" : "add config command",
       "completed" : true,
-      "createdDate" : 1793278255.319313,
       "description" : "",
-      "title" : "add display limit configuration option.",
+      "id" : 3
+    },
+    {
+      "description" : "",
+      "completed" : true,
+      "title" : "add created and completed timestamps",
+      "id" : 4
+    },
+    {
+      "createdDate" : 1793278255.319313,
       "id" : 5,
+      "title" : "add display limit configuration option.",
+      "completed" : true,
+      "description" : "",
       "completedDate" : 1793279136.1286559
     },
     {
       "title" : "refactor codebase for readability",
-      "updatedDate" : 1793280698.610184,
-      "description" : "make sure files are split out separately. maybe the new display logic should be split since it is becoming more complex?",
-      "completedDate" : 1793280765.953521,
       "id" : 6,
       "completed" : true,
-      "createdDate" : 1793278956.649796
+      "updatedDate" : 1793280698.610184,
+      "description" : "make sure files are split out separately. maybe the new display logic should be split since it is becoming more complex?",
+      "createdDate" : 1793278956.649796,
+      "completedDate" : 1793280765.953521
     },
     {
-      "description" : "",
-      "createdDate" : 1793280739.789355,
       "completed" : true,
-      "completedDate" : 1793282892.406467,
       "id" : 7,
+      "createdDate" : 1793280739.789355,
+      "completedDate" : 1793282892.406467,
+      "description" : "",
       "title" : "prompt for input feature"
     },
     {
-      "id" : 8,
+      "completedDate" : 1793291351.0477939,
+      "updatedDate" : 1793288452.6348372,
+      "title" : "tag support",
       "tags" : [
         "#urgent",
         "#fish"
       ],
       "description" : "",
+      "id" : 8,
       "createdDate" : 1793280751.5302989,
-      "updatedDate" : 1793288452.6348372,
-      "completedDate" : 1793291351.0477939,
-      "title" : "tag support",
       "completed" : true
     },
     {
-      "description" : "if no prameter is provided, it should prompt the user to select whitask you would like to complete.",
-      "completedDate" : 1796063135.6676378,
-      "completed" : true,
-      "createdDate" : 1793281067.3222299,
-      "id" : 9,
       "updatedDate" : 1796060246.4167299,
+      "completedDate" : 1796063135.6676378,
+      "id" : 9,
+      "createdDate" : 1793281067.3222299,
+      "completed" : true,
+      "description" : "if no prameter is provided, it should prompt the user to select whitask you would like to complete.",
       "title" : "task complete no parameters feature"
     },
     {
-      "completed" : true,
-      "createdDate" : 1793281110.801991,
-      "description" : "",
       "title" : "add hr rule",
       "id" : 10,
+      "updatedDate" : 1793285071.8822351,
+      "description" : "",
       "completedDate" : 1793285143.4755101,
-      "updatedDate" : 1793285071.8822351
+      "createdDate" : 1793281110.801991,
+      "completed" : true
     },
     {
-      "description" : "task track should behave like `task add` but should default complete date and completed to today and true. this is just to mark that something was done for historical purposes. quick command for add and then done. maybe just do it recursively?",
-      "completed" : true,
-      "id" : 12,
       "completedDate" : 1793303628.6489511,
+      "completed" : true,
+      "title" : "track command",
       "createdDate" : 1793286882.7039061,
-      "title" : "track command"
+      "description" : "task track should behave like `task add` but should default complete date and completed to today and true. this is just to mark that something was done for historical purposes. quick command for add and then done. maybe just do it recursively?",
+      "id" : 12
     },
     {
-      "completed" : true,
-      "completedDate" : 1793303074.8227601,
       "description" : "tags configured in backlog list don't show up in the list of tasks to do. maybe some way to groom tasks?",
+      "title" : "backlog feature",
       "id" : 13,
       "updatedDate" : 1793303135.5591919,
-      "createdDate" : 1793287030.560792,
-      "title" : "backlog feature"
+      "completedDate" : 1793303074.8227601,
+      "completed" : true,
+      "createdDate" : 1793287030.560792
     },
     {
-      "description" : "",
+      "id" : 14,
+      "title" : "Test with tags",
       "completed" : true,
       "tags" : [
         "#bug",
         "#urgent"
       ],
-      "id" : 14,
-      "title" : "Test with tags",
       "createdDate" : 1793287468.2949429,
+      "description" : "",
       "completedDate" : 1793298376.082309
     },
     {
       "completed" : true,
       "id" : 15,
       "title" : "Remove 'list' command and replace with no arguments",
-      "description" : "If the app is run with no arguments, it should default to displaying the list. Similarly, task n should display the task details without needing to provide any other flags.",
       "createdDate" : 1793294391.9601312,
-      "completedDate" : 1793298359.5235991
+      "completedDate" : 1793298359.5235991,
+      "description" : "If the app is run with no arguments, it should default to displaying the list. Similarly, task n should display the task details without needing to provide any other flags."
     },
     {
-      "updatedDate" : 1793298333.3063569,
-      "createdDate" : 1793296823.392992,
-      "completed" : true,
-      "completedDate" : 1793298347.843744,
       "title" : "pin section",
-      "description" : "",
-      "id" : 16
-    },
-    {
-      "id" : 17,
-      "title" : "Test of task track",
       "completed" : true,
-      "completedDate" : 1793303447.776912,
-      "description" : "This is just a test.",
-      "createdDate" : 1793303447.776912
+      "description" : "",
+      "createdDate" : 1793296823.392992,
+      "id" : 16,
+      "updatedDate" : 1793298333.3063569,
+      "completedDate" : 1793298347.843744
     },
     {
-      "createdDate" : 1793305384.1244321,
+      "completed" : true,
+      "id" : 17,
+      "createdDate" : 1793303447.776912,
+      "description" : "This is just a test.",
+      "completedDate" : 1793303447.776912,
+      "title" : "Test of task track"
+    },
+    {
+      "updatedDate" : 1793364410.861331,
       "completedDate" : 1793364406.008229,
+      "createdDate" : 1793305384.1244321,
+      "description" : "List of tags should be able to be provided when adding an item through the prompt.",
       "title" : "task add should prompt for tags",
       "completed" : true,
-      "updatedDate" : 1793364410.861331,
-      "id" : 18,
-      "description" : "List of tags should be able to be provided when adding an item through the prompt."
+      "id" : 18
     },
     {
       "createdDate" : 1793305894.0261459,
+      "id" : 19,
+      "title" : "idea",
       "description" : "task idea command would operate just like task add, but would default to having the first backlogTag applied on creation.",
       "completedDate" : 1793365063.5266628,
-      "id" : 19,
-      "completed" : true,
-      "title" : "idea"
+      "completed" : true
     },
     {
-      "completed" : true,
-      "description" : "It would be nice to see some statistics on how many tickets have been completed and in a timeframe. some sort of report",
-      "title" : "statistics viewer",
       "id" : 20,
       "updatedDate" : 1793934219.255044,
+      "description" : "It would be nice to see some statistics on how many tickets have been completed and in a timeframe. some sort of report",
+      "title" : "statistics viewer",
       "createdDate" : 1793365147.063472,
+      "completed" : true,
       "completedDate" : 1793934765.6368141
     },
     {
       "tags" : [
         "#bug"
       ],
-      "description" : "",
       "createdDate" : 1793372929.1742949,
+      "description" : "",
       "completedDate" : 1793373784.5193291,
-      "title" : "fix dynamic command feature",
+      "completed" : true,
       "id" : 21,
-      "completed" : true
+      "title" : "fix dynamic command feature"
     },
     {
-      "completed" : true,
-      "createdDate" : 1793373949.4697499,
-      "description" : "a view tag that is a list should operate like the dynamic command feature. a list of string view names are added. if a view name is invoked as a command, it should display a list of tasks that have tags that match that command name.",
       "tags" : [
         "#feature"
       ],
-      "completedDate" : 1793375477.6240292,
       "id" : 22,
-      "updatedDate" : 1793375467.695183,
-      "title" : "view configuration"
+      "completed" : true,
+      "completedDate" : 1793375477.6240292,
+      "title" : "view configuration",
+      "description" : "a view tag that is a list should operate like the dynamic command feature. a list of string view names are added. if a view name is invoked as a command, it should display a list of tasks that have tags that match that command name.",
+      "createdDate" : 1793373949.4697499,
+      "updatedDate" : 1793375467.695183
     },
     {
-      "completedDate" : 1793376057.0426869,
+      "createdDate" : 1793375093.850481,
+      "title" : "tag command",
+      "id" : 23,
+      "description" : "task tag should display a list of tags that are currently attached to tickets. It should list all tags and the count of how many tasks are associated with that tag.",
       "tags" : [
         "#feature"
       ],
-      "title" : "tag command",
-      "createdDate" : 1793375093.850481,
-      "description" : "task tag should display a list of tags that are currently attached to tickets. It should list all tags and the count of how many tasks are associated with that tag.",
       "completed" : true,
-      "id" : 23,
+      "completedDate" : 1793376057.0426869,
       "updatedDate" : 1793375093.8526831
     },
     {
+      "completedDate" : 1794776247.359205,
+      "description" : "agentTags config defines tags that agents use to mark what they are working on. Update the skill to tell the agent to add or remove the agent tag. Agent tag items are pointed to with a green > before the task. ",
+      "updatedDate" : 1794600979.1711221,
+      "completed" : true,
+      "title" : "agentTags configuration",
+      "id" : 24,
+      "createdDate" : 1793389486.5689201,
       "tags" : [
 
-      ],
-      "title" : "agentTags configuration",
-      "description" : "agentTags config defines tags that agents use to mark what they are working on. Update the skill to tell the agent to add or remove the agent tag. Agent tag items are pointed to with a green > before the task. ",
-      "completedDate" : 1794776247.359205,
-      "completed" : true,
-      "updatedDate" : 1794600979.1711221,
-      "id" : 24,
-      "createdDate" : 1793389486.5689201
+      ]
     },
     {
-      "updatedDate" : 1793713333.1360769,
+      "id" : 25,
+      "description" : "Build a sidebar plugin that shows task list status. Requires understanding OpenCode plugin architecture.",
+      "title" : "Opencode plugin",
+      "completed" : true,
       "tags" : [
         "#feature"
       ],
       "completedDate" : 1793713328.455369,
-      "title" : "Opencode plugin",
-      "id" : 25,
-      "description" : "Build a sidebar plugin that shows task list status. Requires understanding OpenCode plugin architecture.",
-      "createdDate" : 1793390044.215178,
+      "updatedDate" : 1793713333.1360769,
+      "createdDate" : 1793390044.215178
+    },
+    {
+      "completedDate" : 1793645320.678071,
+      "title" : "task work command",
+      "createdDate" : 1793391281.9833231,
+      "updatedDate" : 1793391281.986232,
+      "tags" : [
+        "#feature"
+      ],
+      "description" : "task work should checkout a new branch from the current commit with the name of the first tag preceeding a slash and the task id after the slash. for example task work 12 when 12 has a tag of #feature would run a git checkout -b feature\/12",
+      "completed" : true,
+      "id" : 26
+    },
+    {
+      "description" : "Task init command should automatically add an ignore entry to the gitattributes file so changes dont show up in the diff output. ",
+      "completedDate" : 1793647058.875103,
+      "completed" : true,
+      "tags" : [
+        "#feature"
+      ],
+      "title" : "Init to add git attributes",
+      "createdDate" : 1793614848.0997682,
+      "id" : 27
+    },
+    {
+      "completedDate" : 1793655064.4568372,
+      "tags" : [
+        "#feature"
+      ],
+      "title" : "terminal resize",
+      "completed" : true,
+      "createdDate" : 1793615041.205198,
+      "description" : "right now the terminal output stays at 80 characters width by default. this doesnt look great when viewing on phones. the app should be able to detect what size the terminal is, and shrink its display width if smaller than 80. ",
+      "updatedDate" : 1793615041.2082729,
+      "id" : 28
+    },
+    {
+      "tags" : [
+        "#feature"
+      ],
+      "updatedDate" : 1793646810.5042119,
+      "completedDate" : 1793650187.1084452,
+      "id" : 29,
+      "title" : "merge command",
+      "description" : "add a 'task merge {id}' command that does the same branch assembly logic as task work {id}, but runs a 'git merge {branch}' command, to merge that brancch we worked on into the current branch.",
+      "createdDate" : 1793646810.501652,
       "completed" : true
     },
     {
-      "title" : "task work command",
-      "updatedDate" : 1793391281.986232,
-      "createdDate" : 1793391281.9833231,
-      "id" : 26,
-      "tags" : [
-        "#feature"
-      ],
-      "completed" : true,
-      "description" : "task work should checkout a new branch from the current commit with the name of the first tag preceeding a slash and the task id after the slash. for example task work 12 when 12 has a tag of #feature would run a git checkout -b feature\/12",
-      "completedDate" : 1793645320.678071
-    },
-    {
-      "completedDate" : 1793647058.875103,
-      "id" : 27,
-      "tags" : [
-        "#feature"
-      ],
-      "completed" : true,
-      "createdDate" : 1793614848.0997682,
-      "description" : "Task init command should automatically add an ignore entry to the gitattributes file so changes dont show up in the diff output. ",
-      "title" : "Init to add git attributes"
-    },
-    {
-      "description" : "right now the terminal output stays at 80 characters width by default. this doesnt look great when viewing on phones. the app should be able to detect what size the terminal is, and shrink its display width if smaller than 80. ",
-      "title" : "terminal resize",
-      "completed" : true,
-      "id" : 28,
-      "createdDate" : 1793615041.205198,
-      "tags" : [
-        "#feature"
-      ],
-      "updatedDate" : 1793615041.2082729,
-      "completedDate" : 1793655064.4568372
-    },
-    {
-      "id" : 29,
-      "completedDate" : 1793650187.1084452,
-      "updatedDate" : 1793646810.5042119,
-      "completed" : true,
-      "description" : "add a 'task merge {id}' command that does the same branch assembly logic as task work {id}, but runs a 'git merge {branch}' command, to merge that brancch we worked on into the current branch.",
-      "tags" : [
-        "#feature"
-      ],
-      "createdDate" : 1793646810.501652,
-      "title" : "merge command"
-    },
-    {
-      "title" : "move asterisk",
       "completedDate" : 1794586174.0479732,
+      "completed" : true,
       "id" : 30,
-      "tags" : [
-        "#feature"
-      ],
-      "completed" : true,
       "createdDate" : 1793662683.343091,
+      "description" : "pinned asterisks should move to after the checkbox but before the title   [ ] * Title",
+      "title" : "move asterisk",
       "updatedDate" : 1794586172.0470519,
-      "description" : "pinned asterisks should move to after the checkbox but before the title   [ ] * Title"
+      "tags" : [
+        "#feature"
+      ]
     },
     {
-      "completed" : true,
-      "title" : "word wrap on list view",
-      "completedDate" : 1793666384.0939469,
       "tags" : [
         "#feature"
       ],
-      "id" : 31,
       "updatedDate" : 1793713341.0080881,
+      "completedDate" : 1793666384.0939469,
+      "completed" : true,
+      "id" : 31,
       "createdDate" : 1793662892.4472229,
-      "description" : "on main task command or any view command, if a tasks display output is longer than the edge of the size of the terminal, it should cleanly wrap on words. since a typical task is indented by 2 spaces, a word wrap line should be indented 6 soapaces."
+      "description" : "on main task command or any view command, if a tasks display output is longer than the edge of the size of the terminal, it should cleanly wrap on words. since a typical task is indented by 2 spaces, a word wrap line should be indented 6 soapaces.",
+      "title" : "word wrap on list view"
     },
     {
+      "completed" : true,
       "tags" : [
         "#bug"
       ],
       "createdDate" : 1793666522.6162171,
-      "description" : "For some reason the plugin only displays when i am in the tasks project directory. is it because of the plugin location? I want the plugin to load no matter what directory i open opencode in. if it detects a tasks.json in that directory, it should load the tasks list in the sidebar.",
-      "id" : 32,
-      "completed" : true,
+      "completedDate" : 1794586023.9061179,
       "updatedDate" : 1793666522.618535,
       "title" : "tasks plugin not working outside tasks project",
-      "completedDate" : 1794586023.9061179
+      "description" : "For some reason the plugin only displays when i am in the tasks project directory. is it because of the plugin location? I want the plugin to load no matter what directory i open opencode in. if it detects a tasks.json in that directory, it should load the tasks list in the sidebar.",
+      "id" : 32
     },
     {
-      "completed" : true,
-      "completedDate" : 1793933569.2690659,
-      "updatedDate" : 1793933580.4040389,
-      "description" : "a new `task progress` command should be created that displays a live updating progress bar. on launch, it should calculate the number of uncompleted tasks. then it should display a progress bar with the text '(0\/n)' where n is the total number of uncompleted tasks. aevery 5 seconds, the number of uncompleted tasks should be re-checked, and if a task was completed, the progress bar should increase in value. the command should exit once all tasks are complete.",
       "createdDate" : 1793731462.1723771,
-      "title" : "task progress command",
+      "updatedDate" : 1793933580.4040389,
       "tags" : [
         "#feature"
       ],
-      "id" : 34
+      "description" : "a new `task progress` command should be created that displays a live updating progress bar. on launch, it should calculate the number of uncompleted tasks. then it should display a progress bar with the text '(0\/n)' where n is the total number of uncompleted tasks. aevery 5 seconds, the number of uncompleted tasks should be re-checked, and if a task was completed, the progress bar should increase in value. the command should exit once all tasks are complete.",
+      "completedDate" : 1793933569.2690659,
+      "title" : "task progress command",
+      "id" : 34,
+      "completed" : true
     },
     {
-      "completedDate" : 1793734606.4476728,
-      "completed" : true,
+      "title" : "Phase 1: Create ProgressMonitor.swift",
       "description" : "Implement the core progress monitoring logic and data structures. Create the ProgressMonitor class with State, ProgressInfo, and TerminalAction enums. Implement monitorProgress, monitorProgressInternal, and generateProgressInfo methods.",
       "tags" : [
         "#feature"
       ],
-      "title" : "Phase 1: Create ProgressMonitor.swift",
       "createdDate" : 1793734074.7533751,
-      "id" : 35
-    },
-    {
-      "tags" : [
-        "#feature"
-      ],
-      "completedDate" : 1793735009.1210871,
-      "createdDate" : 1793734079.4733229,
-      "description" : "Implement comprehensive unit tests for ProgressMonitorTests. Test all edge cases including empty task list, all tasks completed, partial completion. Test progress info generation for various percentages.",
-      "id" : 36,
-      "title" : "Phase 2: Create ProgressMonitorTests.swift",
+      "completedDate" : 1793734606.4476728,
+      "id" : 35,
       "completed" : true
     },
     {
+      "createdDate" : 1793734079.4733229,
+      "id" : 36,
+      "completedDate" : 1793735009.1210871,
+      "description" : "Implement comprehensive unit tests for ProgressMonitorTests. Test all edge cases including empty task list, all tasks completed, partial completion. Test progress info generation for various percentages.",
+      "tags" : [
+        "#feature"
+      ],
       "completed" : true,
-      "id" : 37,
-      "completedDate" : 1793735614.5218239,
+      "title" : "Phase 2: Create ProgressMonitorTests.swift"
+    },
+    {
       "description" : "Add handleProgress() function to the main switch. Call monitorProgressWithStore(store) in the progress case. Add appropriate error handling and exit codes. Ensure proper integration with existing code structure.",
       "createdDate" : 1793734084.091043,
+      "completedDate" : 1793735614.5218239,
+      "id" : 37,
       "title" : "Phase 3: Integrate into main.swift",
+      "completed" : true,
       "tags" : [
         "#feature"
       ]
     },
     {
-      "title" : "Phase 4: Test the Progress Command",
-      "id" : 38,
-      "completed" : true,
-      "createdDate" : 1793734088.417486,
+      "completedDate" : 1793736101.2389741,
+      "description" : "Create a temporary test directory with tasks.json. Add 10-15 tasks to test directory. Run task progress in test directory. Verify progress bar updates every 5 seconds. Verify exit when all tasks complete. Verify graceful Ctrl+C handling.",
       "tags" : [
         "#feature"
       ],
-      "description" : "Create a temporary test directory with tasks.json. Add 10-15 tasks to test directory. Run task progress in test directory. Verify progress bar updates every 5 seconds. Verify exit when all tasks complete. Verify graceful Ctrl+C handling.",
-      "completedDate" : 1793736101.2389741
+      "createdDate" : 1793734088.417486,
+      "completed" : true,
+      "title" : "Phase 4: Test the Progress Command",
+      "id" : 38
     },
     {
-      "completed" : true,
-      "title" : "test",
-      "completedDate" : 1793737507.8367891,
-      "id" : 39,
       "description" : "",
-      "createdDate" : 1793737485.7874532
+      "createdDate" : 1793737485.7874532,
+      "id" : 39,
+      "completedDate" : 1793737507.8367891,
+      "completed" : true,
+      "title" : "test"
     },
     {
-      "createdDate" : 1794514684.0534461,
-      "updatedDate" : 1794585411.8407412,
-      "completed" : true,
       "title" : "fix plugin not showing in other repositories",
-      "description" : "for some reason the plugin is only displaying in opencode when I am in the task repository. does the plugin need to be symlinked somewhere so that it runs and displays in other directories?",
+      "createdDate" : 1794514684.0534461,
+      "completedDate" : 1794585404.9507852,
       "tags" : [
         "#bug"
       ],
-      "id" : 40,
-      "completedDate" : 1794585404.9507852
+      "description" : "for some reason the plugin is only displaying in opencode when I am in the task repository. does the plugin need to be symlinked somewhere so that it runs and displays in other directories?",
+      "completed" : true,
+      "updatedDate" : 1794585411.8407412,
+      "id" : 40
     },
     {
-      "completedDate" : 1794586315.525389,
-      "completed" : true,
-      "title" : "Remove stripAnsi from plugin",
-      "tags" : [
-        "#pluginfixcolors"
-      ],
-      "description" : "Edit plugin\/src\/tui.tsx to remove the stripAnsi call so ANSI color codes are preserved in the sidebar output",
       "createdDate" : 1794586268.6674628,
-      "id" : 41
-    },
-    {
-      "completedDate" : 1794586772.0058031,
-      "id" : 42,
-      "createdDate" : 1794586268.6737452,
-      "tags" : [
-        "#pluginfixcolors"
-      ],
-      "description" : "Verify that task list colors display correctly in the OpenCode sidebar after removing stripAnsi. If not, implement ANSI-to-SolidJS attribute conversion",
       "completed" : true,
-      "title" : "Test color rendering"
-    },
-    {
-      "title" : "Fix inline text rendering",
-      "createdDate" : 1794586785.359416,
-      "description" : "The plugin renders each styled segment as a separate <text> component, causing newlines between segments. Fix by wrapping segments in a single container or using a different approach to keep text inline.",
-      "id" : 43,
-      "completed" : true,
-      "completedDate" : 1794586904.219522,
+      "description" : "Edit plugin\/src\/tui.tsx to remove the stripAnsi call so ANSI color codes are preserved in the sidebar output",
+      "completedDate" : 1794586315.525389,
+      "id" : 41,
+      "title" : "Remove stripAnsi from plugin",
       "tags" : [
         "#pluginfixcolors"
       ]
     },
     {
-      "createdDate" : 1794586984.6848691,
+      "id" : 42,
+      "title" : "Test color rendering",
       "completed" : true,
+      "completedDate" : 1794586772.0058031,
+      "description" : "Verify that task list colors display correctly in the OpenCode sidebar after removing stripAnsi. If not, implement ANSI-to-SolidJS attribute conversion",
+      "createdDate" : 1794586268.6737452,
+      "tags" : [
+        "#pluginfixcolors"
+      ]
+    },
+    {
+      "title" : "Fix inline text rendering",
+      "description" : "The plugin renders each styled segment as a separate <text> component, causing newlines between segments. Fix by wrapping segments in a single container or using a different approach to keep text inline.",
+      "completed" : true,
+      "completedDate" : 1794586904.219522,
+      "createdDate" : 1794586785.359416,
+      "id" : 43,
+      "tags" : [
+        "#pluginfixcolors"
+      ]
+    },
+    {
+      "tags" : [
+        "#pluginfixcolors"
+      ],
+      "completedDate" : 1794589955.9671969,
+      "description" : "The plugin fails to load due to JSX issues when returning raw strings from segments.map(). Fix by ensuring all map() returns are proper JSX elements, not raw strings.",
       "id" : 44,
       "title" : "Fix plugin runtime error",
-      "tags" : [
-        "#pluginfixcolors"
-      ],
-      "description" : "The plugin fails to load due to JSX issues when returning raw strings from segments.map(). Fix by ensuring all map() returns are proper JSX elements, not raw strings.",
-      "completedDate" : 1794589955.9671969
+      "completed" : true,
+      "createdDate" : 1794586984.6848691
     },
     {
-      "description" : "The render logic splits text on newlines but adds all parts to the same line. Push each part to lines immediately after processing it, not after the loop completes.",
-      "createdDate" : 1794589758.0958281,
-      "title" : "Fix newline splitting in render",
-      "completedDate" : 1794589915.335187,
       "id" : 45,
+      "completedDate" : 1794589915.335187,
       "tags" : [
         "#pluginfixcolors"
-      ],
-      "completed" : true
-    },
-    {
-      "completedDate" : 1794597244.6654439,
-      "title" : "display task stats output",
-      "updatedDate" : 1794592677.7324328,
-      "tags" : [
-        "#feature"
       ],
       "completed" : true,
-      "description" : "the `task stats` command output should be displayed in opencode as well. should this be a separate plugin, or something that can be toggled on and off using configuration?",
+      "title" : "Fix newline splitting in render",
+      "createdDate" : 1794589758.0958281,
+      "description" : "The render logic splits text on newlines but adds all parts to the same line. Push each part to lines immediately after processing it, not after the loop completes."
+    },
+    {
       "id" : 46,
-      "createdDate" : 1794592677.730197
+      "title" : "display task stats output",
+      "createdDate" : 1794592677.730197,
+      "completedDate" : 1794597244.6654439,
+      "description" : "the `task stats` command output should be displayed in opencode as well. should this be a separate plugin, or something that can be toggled on and off using configuration?",
+      "updatedDate" : 1794592677.7324328,
+      "completed" : true,
+      "tags" : [
+        "#feature"
+      ]
     },
     {
-      "tags" : [
-        "#statsplugin",
-        "#feature"
-      ],
-      "description" : "Create .opencode\/plugins\/task-stats\/ with package.json, src\/index.ts, src\/tui.tsx. Package name should be 'opencode-task-stats'. Copy the dependency structure from the existing task-manager plugin (plugin\/package.json) as a reference.",
-      "title" : "Create task-stats plugin directory structure",
       "completedDate" : 1794593274.540669,
+      "title" : "Create task-stats plugin directory structure",
       "createdDate" : 1794593155.533401,
-      "id" : 47,
-      "completed" : true
-    },
-    {
-      "description" : "In .opencode\/plugins\/task-stats\/src\/tui.tsx, implement the filesystem walk-up logic to find tasks.json. This is needed to determine which project directory to run task stats from. Copy\/adapt this from the existing task-manager plugin (plugin\/src\/tui.tsx).",
+      "description" : "Create .opencode\/plugins\/task-stats\/ with package.json, src\/index.ts, src\/tui.tsx. Package name should be 'opencode-task-stats'. Copy the dependency structure from the existing task-manager plugin (plugin\/package.json) as a reference.",
+      "completed" : true,
       "tags" : [
         "#statsplugin",
         "#feature"
       ],
+      "id" : 47
+    },
+    {
+      "completedDate" : 1794593516.522934,
       "createdDate" : 1794593159.1167359,
+      "description" : "In .opencode\/plugins\/task-stats\/src\/tui.tsx, implement the filesystem walk-up logic to find tasks.json. This is needed to determine which project directory to run task stats from. Copy\/adapt this from the existing task-manager plugin (plugin\/src\/tui.tsx).",
       "id" : 48,
       "completed" : true,
-      "title" : "Implement tasks.json filesystem detection",
-      "completedDate" : 1794593516.522934
+      "tags" : [
+        "#statsplugin",
+        "#feature"
+      ],
+      "title" : "Implement tasks.json filesystem detection"
     },
     {
-      "createdDate" : 1794593163.781213,
-      "completedDate" : 1794593596.5637388,
       "tags" : [
         "#statsplugin",
         "#feature"
       ],
       "completed" : true,
       "description" : "Add a function in .opencode\/plugins\/task-stats\/src\/tui.tsx that executes 'task stats' via child_process.exec() with the detected project directory as cwd. Return the raw output string.",
+      "createdDate" : 1794593163.781213,
+      "id" : 49,
       "title" : "Implement task stats CLI execution",
-      "id" : 49
+      "completedDate" : 1794593596.5637388
     },
     {
-      "createdDate" : 1794593169.743948,
       "completedDate" : 1794593732.6852651,
-      "completed" : true,
-      "tags" : [
-        "#statsplugin",
-        "#feature"
-      ],
       "description" : "Copy the ANSI escape parser from the existing task-manager plugin (plugin\/src\/ansi.ts) to .opencode\/plugins\/task-stats\/src\/ansi.ts. The parser converts ANSI codes to OpenTUI\/SolidJS styled text.",
       "id" : 50,
-      "title" : "Implement ANSI parsing for stats output"
-    },
-    {
-      "completedDate" : 1794593866.7991052,
+      "completed" : true,
+      "createdDate" : 1794593169.743948,
+      "title" : "Implement ANSI parsing for stats output",
       "tags" : [
         "#statsplugin",
         "#feature"
-      ],
+      ]
+    },
+    {
       "completed" : true,
-      "createdDate" : 1794593175.086762,
-      "title" : "Implement TUI sidebar rendering for stats",
       "description" : "Complete the plugin\/src\/tui.tsx implementation: use the task stats output, parse it with the ANSI parser, and render to the sidebar.content slot. Include auto-refresh every 30 seconds like the existing task-manager plugin.",
-      "id" : 51
+      "id" : 51,
+      "completedDate" : 1794593866.7991052,
+      "title" : "Implement TUI sidebar rendering for stats",
+      "createdDate" : 1794593175.086762,
+      "tags" : [
+        "#statsplugin",
+        "#feature"
+      ]
     },
     {
-      "completedDate" : 1794593893.967829,
-      "description" : "Implement .opencode\/plugins\/task-stats\/src\/index.ts as the server plugin entry point. It should import and register the TUI plugin, similar to the existing task-manager plugin.",
       "id" : 52,
+      "description" : "Implement .opencode\/plugins\/task-stats\/src\/index.ts as the server plugin entry point. It should import and register the TUI plugin, similar to the existing task-manager plugin.",
+      "completedDate" : 1794593893.967829,
+      "completed" : true,
       "tags" : [
         "#statsplugin",
         "#feature"
       ],
-      "completed" : true,
-      "createdDate" : 1794593180.5969481,
-      "title" : "Create plugin entry point"
+      "title" : "Create plugin entry point",
+      "createdDate" : 1794593180.5969481
     },
     {
-      "completed" : true,
-      "tags" : [
-        "#statsplugin",
-        "#feature"
-      ],
-      "description" : "Create a symlink from .opencode\/plugins\/task-stats to ..\/plugin-stats (or appropriate path) so OpenCode can discover the plugin. Follow the same pattern as the existing task-manager plugin symlink.",
-      "createdDate" : 1794593188.1924219,
       "completedDate" : 1794594210.657932,
+      "id" : 53,
+      "createdDate" : 1794593188.1924219,
+      "description" : "Create a symlink from .opencode\/plugins\/task-stats to ..\/plugin-stats (or appropriate path) so OpenCode can discover the plugin. Follow the same pattern as the existing task-manager plugin symlink.",
       "title" : "Add plugin symlink",
-      "id" : 53
+      "completed" : true,
+      "tags" : [
+        "#statsplugin",
+        "#feature"
+      ]
     },
     {
+      "description" : "Run 'npm install' and 'npm run build' in .opencode\/plugins\/task-stats\/. Verify the plugin compiles without errors. Run 'task stats' from the CLI to verify output is correct, then check that the plugin renders stats in the OpenCode sidebar.",
+      "title" : "Build and test the task-stats plugin",
+      "completedDate" : 1794594258.9509859,
       "tags" : [
         "#statsplugin",
         "#feature"
       ],
-      "description" : "Run 'npm install' and 'npm run build' in .opencode\/plugins\/task-stats\/. Verify the plugin compiles without errors. Run 'task stats' from the CLI to verify output is correct, then check that the plugin renders stats in the OpenCode sidebar.",
-      "completedDate" : 1794594258.9509859,
-      "createdDate" : 1794593197.3671751,
       "id" : 54,
-      "title" : "Build and test the task-stats plugin",
+      "createdDate" : 1794593197.3671751,
       "completed" : true
     },
     {
+      "createdDate" : 1794598891.2843189,
       "completed" : true,
+      "description" : "Follow getPinTags() pattern: retrieve agentTags array from config, convert to lowercase strings, return empty array if not set",
+      "completedDate" : 1794598976.4101009,
+      "id" : 55,
+      "title" : "Add getAgentTags() method to TaskStore.swift",
       "tags" : [
         "#agenttag"
-      ],
-      "title" : "Add getAgentTags() method to TaskStore.swift",
-      "id" : 55,
-      "createdDate" : 1794598891.2843189,
-      "description" : "Follow getPinTags() pattern: retrieve agentTags array from config, convert to lowercase strings, return empty array if not set",
-      "completedDate" : 1794598976.4101009
+      ]
     },
     {
-      "completedDate" : 1794599097.3002639,
-      "id" : 56,
       "completed" : true,
-      "tags" : [
-        "#agenttag"
-      ],
       "description" : "Add orange ANSI color constant (38;5;208m). Add agentStr parameter to displayTaskLine() and displayTasksSection(). When task has agent tag, wrap title in orange and add green > prefix",
       "title" : "Modify Display.swift for orange task highlighting",
-      "createdDate" : 1794598891.290602
+      "completedDate" : 1794599097.3002639,
+      "id" : 56,
+      "createdDate" : 1794598891.290602,
+      "tags" : [
+        "#agenttag"
+      ]
     },
     {
-      "description" : "Retrieve agentTags from store in list\/ls command. Pass to displayTaskList and displayTasksSection. Identify tasks with agent tags and set agentStr accordingly",
       "tags" : [
         "#agenttag"
       ],
-      "title" : "Update main.swift list command for agentTags",
-      "id" : 57,
       "completed" : true,
+      "description" : "Retrieve agentTags from store in list\/ls command. Pass to displayTaskList and displayTasksSection. Identify tasks with agent tags and set agentStr accordingly",
+      "id" : 57,
+      "title" : "Update main.swift list command for agentTags",
       "createdDate" : 1794598891.295619,
       "completedDate" : 1794599364.497968
     },
     {
       "title" : "Update SKILL.md with agent tag documentation",
-      "completedDate" : 1794599399.816653,
-      "completed" : true,
       "description" : "Add section explaining agent tag usage: how to mark tasks as agent-owned (task tag <id> #agent), how to clear (task untag <id> #agent), explain visual indicators (green > prefix, orange title)",
-      "tags" : [
-        "#agenttag"
-      ],
       "id" : 58,
-      "createdDate" : 1794598891.300396
-    },
-    {
+      "completedDate" : 1794599399.816653,
+      "createdDate" : 1794598891.300396,
       "completed" : true,
-      "completedDate" : 1794599703.6291909,
-      "id" : 59,
-      "createdDate" : 1794598891.3051682,
-      "title" : "Add tests for agentTags functionality",
-      "tags" : [
-        "#agenttag"
-      ],
-      "description" : "Test getAgentTags() config retrieval. Test display output contains orange ANSI codes for tagged tasks. Test display output contains green > prefix. Test tasks without agent tags are not highlighted"
-    },
-    {
-      "id" : 60,
-      "title" : "Set #working as default agentTag",
-      "completed" : true,
-      "description" : "Configure the task manager so that #working is included in the default agentTags list when none are configured. This ensures the green > and orange highlighting work out of the box for the #working tag.",
-      "createdDate" : 1794599240.360368,
-      "completedDate" : 1794599783.9952788,
       "tags" : [
         "#agenttag"
       ]
     },
     {
+      "completedDate" : 1794599703.6291909,
+      "description" : "Test getAgentTags() config retrieval. Test display output contains orange ANSI codes for tagged tasks. Test display output contains green > prefix. Test tasks without agent tags are not highlighted",
+      "id" : 59,
+      "createdDate" : 1794598891.3051682,
+      "tags" : [
+        "#agenttag"
+      ],
+      "completed" : true,
+      "title" : "Add tests for agentTags functionality"
+    },
+    {
+      "description" : "Configure the task manager so that #working is included in the default agentTags list when none are configured. This ensures the green > and orange highlighting work out of the box for the #working tag.",
+      "completedDate" : 1794599783.9952788,
+      "title" : "Set #working as default agentTag",
+      "id" : 60,
+      "tags" : [
+        "#agenttag"
+      ],
+      "completed" : true,
+      "createdDate" : 1794599240.360368
+    },
+    {
+      "description" : "Create a reusable toggleTags(existingTags, tagsToToggle) function in TaskStore.swift that toggles tags: removes if present, adds if not present. Returns the new tag array.",
+      "completed" : true,
+      "updatedDate" : 1794770800.9785352,
       "title" : "Extract toggleTags helper function",
       "tags" : [
         "#working"
       ],
-      "updatedDate" : 1794770800.9785352,
-      "completed" : true,
       "id" : 61,
-      "createdDate" : 1794770761.990715,
-      "description" : "Create a reusable toggleTags(existingTags, tagsToToggle) function in TaskStore.swift that toggles tags: removes if present, adds if not present. Returns the new tag array.",
-      "completedDate" : 1794771050.424993
+      "completedDate" : 1794771050.424993,
+      "createdDate" : 1794770761.990715
     },
     {
-      "completed" : true,
-      "title" : "Apply toggle logic to update command",
-      "description" : "Modify the update method in TaskStore.swift to use toggleTags instead of overwriting. When -T flag is passed, toggle each tag: remove if exists, add if not. Update tests accordingly.",
       "id" : 62,
+      "title" : "Apply toggle logic to update command",
+      "completed" : true,
+      "completedDate" : 1794771131.302748,
+      "createdDate" : 1794770765.5363932,
+      "description" : "Modify the update method in TaskStore.swift to use toggleTags instead of overwriting. When -T flag is passed, toggle each tag: remove if exists, add if not. Update tests accordingly.",
+      "updatedDate" : 1794771053.3432221,
       "tags" : [
         "#working"
-      ],
-      "updatedDate" : 1794771053.3432221,
-      "createdDate" : 1794770765.5363932,
-      "completedDate" : 1794771131.302748
+      ]
     },
     {
+      "completedDate" : 1794771539.5400009,
       "tags" : [
         "#working"
       ],
       "description" : "Update the unbacklog method to use the new toggleTags helper function instead of manual tag filtering and removal. This reduces code duplication.",
+      "completed" : true,
       "updatedDate" : 1794771133.6528831,
       "title" : "Refactor unbacklog to use toggleTags",
-      "completed" : true,
-      "completedDate" : 1794771539.5400009,
-      "id" : 63,
-      "createdDate" : 1794770768.593116
+      "createdDate" : 1794770768.593116,
+      "id" : 63
     },
     {
+      "tags" : [
+        "#working"
+      ],
+      "completed" : true,
+      "description" : "Update the unpin method to use the new toggleTags helper function instead of manual tag filtering. This reduces code duplication and makes tag behavior consistent.",
+      "completedDate" : 1794771763.2876611,
       "title" : "Refactor unpin to use toggleTags",
       "createdDate" : 1794770771.1838641,
       "id" : 64,
-      "tags" : [
-        "#working"
-      ],
-      "completed" : true,
-      "updatedDate" : 1794771541.9027619,
-      "description" : "Update the unpin method to use the new toggleTags helper function instead of manual tag filtering. This reduces code duplication and makes tag behavior consistent.",
-      "completedDate" : 1794771763.2876611
+      "updatedDate" : 1794771541.9027619
     },
     {
       "createdDate" : 1794770774.9493151,
-      "updatedDate" : 1794771765.5650899,
-      "title" : "Add tests for tag toggle behavior",
-      "id" : 65,
-      "completedDate" : 1794772073.616787,
       "tags" : [
         "#working"
       ],
+      "updatedDate" : 1794771765.5650899,
+      "description" : "Write comprehensive tests for the new toggle behavior: toggling existing tags, toggling new tags, multiple tags in one command, and edge cases. Run full test suite and verify all tests pass.",
       "completed" : true,
-      "description" : "Write comprehensive tests for the new toggle behavior: toggling existing tags, toggling new tags, multiple tags in one command, and edge cases. Run full test suite and verify all tests pass."
+      "completedDate" : 1794772073.616787,
+      "id" : 65,
+      "title" : "Add tests for tag toggle behavior"
     },
     {
+      "completedDate" : 1794841556.2257872,
+      "id" : 66,
       "updatedDate" : 1794841554.5432501,
+      "completed" : true,
+      "createdDate" : 1794841348.779566,
       "description" : "Parse the --all flag (with -a shorthand) in the CLI argument parser in main.swift. Store it as args[\"all\"] = \"true\" when present. Update the usage\/help string to document the new flag.",
       "title" : "Add --all\/-a argument parsing",
-      "completedDate" : 1794841556.2257872,
       "tags" : [
         "#working",
         "#viewall"
-      ],
-      "createdDate" : 1794841348.779566,
-      "completed" : true,
-      "id" : 66
+      ]
     },
     {
-      "updatedDate" : 1794841676.648823,
-      "tags" : [
-        "#working",
-        "#viewall"
-      ],
-      "id" : 67,
       "completed" : true,
-      "completedDate" : 1794841678.3132029,
       "description" : "Update handleView function in main.swift to check for the --all flag. When present, set both displayLimit and tagDisplayLimit to 0 (no limit) regardless of persisted config. The rest of the display pipeline already handles 0 as 'show all'.",
       "createdDate" : 1794841348.787106,
-      "title" : "Modify handleView to override limits with --all"
+      "updatedDate" : 1794841676.648823,
+      "completedDate" : 1794841678.3132029,
+      "title" : "Modify handleView to override limits with --all",
+      "id" : 67,
+      "tags" : [
+        "#working",
+        "#viewall"
+      ]
     },
     {
+      "description" : "Run swift build, swift test, and swiftlint to verify the implementation compiles, passes all tests, and meets code quality standards.",
       "tags" : [
         "#working"
       ],
-      "createdDate" : 1794841348.7934971,
-      "id" : 68,
-      "title" : "Build, test, and lint the implementation",
-      "completed" : true,
-      "completedDate" : 1794841686.7793589,
       "updatedDate" : 1794841683.5354838,
-      "description" : "Run swift build, swift test, and swiftlint to verify the implementation compiles, passes all tests, and meets code quality standards."
+      "id" : 68,
+      "completedDate" : 1794841686.7793589,
+      "completed" : true,
+      "title" : "Build, test, and lint the implementation",
+      "createdDate" : 1794841348.7934971
     },
     {
-      "completed" : true,
-      "id" : 69,
       "tags" : [
         "#reminders"
       ],
-      "createdDate" : 1794925990.2678971,
       "title" : "Add Reminder struct to Task.swift",
+      "id" : 69,
+      "completed" : true,
       "description" : "Define a simple Reminder struct with id (Int) and text (String) fields. Place it alongside the Task struct definition. Reminders are much simpler than tasks - no completed state, no tags, no timestamps.",
       "updatedDate" : 1794926070.1005421,
-      "completedDate" : 1794926968.9482369
+      "completedDate" : 1794926968.9482369,
+      "createdDate" : 1794925990.2678971
     },
     {
-      "description" : "Implement reminders() -> [Reminder], addReminder(text:) -> Reminder, and deleteReminder(id:) -> Bool methods on TaskStore. Load\/save the 'reminders' array from tasks.json. Generate sequential IDs starting after the last existing reminder ID.",
-      "completed" : true,
-      "tags" : [
-        "#reminders"
-      ],
-      "createdDate" : 1794925990.2737479,
-      "id" : 70,
       "completedDate" : 1794926318.82885,
+      "updatedDate" : 1794926318.8342791,
+      "description" : "Implement reminders() -> [Reminder], addReminder(text:) -> Reminder, and deleteReminder(id:) -> Bool methods on TaskStore. Load\/save the 'reminders' array from tasks.json. Generate sequential IDs starting after the last existing reminder ID.",
       "title" : "Add reminder CRUD methods to TaskStore.swift",
-      "updatedDate" : 1794926318.8342791
-    },
-    {
-      "createdDate" : 1794925990.279115,
-      "completed" : true,
       "tags" : [
         "#reminders"
       ],
-      "title" : "Add reminder CLI commands to main.swift",
-      "description" : "Add handling for 'reminder' command with subcommands: 'add <text>', 'delete <id>'. Parse arguments in parseArguments() or the command switch. Provide helpful error messages for missing arguments.",
-      "updatedDate" : 1794927376.0687299,
-      "completedDate" : 1794928390.8246541,
-      "id" : 71
+      "completed" : true,
+      "createdDate" : 1794925990.2737479,
+      "id" : 70
     },
     {
+      "description" : "Add handling for 'reminder' command with subcommands: 'add <text>', 'delete <id>'. Parse arguments in parseArguments() or the command switch. Provide helpful error messages for missing arguments.",
+      "tags" : [
+        "#reminders"
+      ],
+      "id" : 71,
+      "completed" : true,
+      "completedDate" : 1794928390.8246541,
+      "title" : "Add reminder CLI commands to main.swift",
+      "createdDate" : 1794925990.279115,
+      "updatedDate" : 1794927376.0687299
+    },
+    {
+      "title" : "Add reminder display section to list view",
       "completedDate" : 1794926959.0751119,
-      "id" : 72,
+      "createdDate" : 1794925990.2840371,
+      "description" : "After displaying the task list, add a 'Reminders: (n)' section that shows numbered reminders with format '  • #1 text'. Only display if there are reminders. Update showHelp() to document the reminder commands.",
       "completed" : true,
       "updatedDate" : 1794926959.081037,
-      "description" : "After displaying the task list, add a 'Reminders: (n)' section that shows numbered reminders with format '  • #1 text'. Only display if there are reminders. Update showHelp() to document the reminder commands.",
+      "id" : 72,
+      "tags" : [
+        "#reminders"
+      ]
+    },
+    {
       "tags" : [
         "#reminders"
       ],
-      "title" : "Add reminder display section to list view",
-      "createdDate" : 1794925990.2840371
-    },
-    {
+      "createdDate" : 1794925990.289377,
+      "completed" : true,
       "description" : "Update the initStore() method in TaskStore.swift to include 'reminders': [] in the initial store object so new task stores have the reminders array from the start.",
+      "id" : 73,
       "completedDate" : 1794927048.3187461,
       "updatedDate" : 1794927048.3254662,
-      "id" : 73,
-      "title" : "Initialize reminders array in initStore()",
-      "completed" : true,
-      "createdDate" : 1794925990.289377,
-      "tags" : [
-        "#reminders"
-      ]
+      "title" : "Initialize reminders array in initStore()"
     },
     {
-      "completedDate" : 1794927250.8435059,
-      "tags" : [
-        "#reminders"
-      ],
-      "updatedDate" : 1794927250.850035,
-      "id" : 74,
       "createdDate" : 1794925990.2946839,
       "completed" : true,
+      "updatedDate" : 1794927250.850035,
       "description" : "Create tests for reminder functionality: adding reminders, listing reminders, deleting reminders, ID generation, and that reminders persist to disk. Follow existing test patterns in Tests\/taskTests\/taskTests.swift.",
-      "title" : "Add unit tests for reminders"
-    },
-    {
-      "completed" : true,
-      "createdDate" : 1794925990.29895,
-      "title" : "Update README.md with reminders documentation",
-      "id" : 75,
-      "completedDate" : 1794927315.459322,
-      "description" : "Add a Reminders section to README.md documenting the feature and CLI commands. Include examples for adding, listing, and deleting reminders.",
-      "updatedDate" : 1794927315.465445,
-      "tags" : [
-        "#reminders"
-      ]
-    },
-    {
-      "updatedDate" : 1794928216.4504619,
-      "completed" : true,
-      "description" : "The plugin's ANSI parsing in src\/tui.tsx filters out empty lines when splitting on newlines. This causes the blank line between the task list and Reminders header to be dropped. Fix by preserving empty segments as blank lines in the output. Write a test that verifies blank lines are preserved.",
-      "createdDate" : 1794927962.267133,
-      "title" : "Fix blank line stripping in tasks-plugin",
-      "completedDate" : 1794928216.4454241,
       "tags" : [
         "#reminders"
       ],
-      "id" : 76
+      "completedDate" : 1794927250.8435059,
+      "title" : "Add unit tests for reminders",
+      "id" : 74
     },
     {
-      "description" : "we need to find a better way to word wrap tasks. maybe they shouldn't be wrapped at all? when the command is running in the terminal everything looks good, but the command run in the plugin is detecting a different terminal width than what the opencode sidebar displays. maybe we add a flag to provide a specific max width and have the sidebar plugin always use that size so it word wraps properly? What are some solutions we could come up with to fix the issue?",
+      "description" : "Add a Reminders section to README.md documenting the feature and CLI commands. Include examples for adding, listing, and deleting reminders.",
+      "completedDate" : 1794927315.459322,
+      "tags" : [
+        "#reminders"
+      ],
+      "title" : "Update README.md with reminders documentation",
+      "id" : 75,
+      "createdDate" : 1794925990.29895,
+      "updatedDate" : 1794927315.465445,
+      "completed" : true
+    },
+    {
+      "tags" : [
+        "#reminders"
+      ],
+      "completed" : true,
+      "completedDate" : 1794928216.4454241,
+      "id" : 76,
+      "description" : "The plugin's ANSI parsing in src\/tui.tsx filters out empty lines when splitting on newlines. This causes the blank line between the task list and Reminders header to be dropped. Fix by preserving empty segments as blank lines in the output. Write a test that verifies blank lines are preserved.",
+      "updatedDate" : 1794928216.4504619,
+      "title" : "Fix blank line stripping in tasks-plugin",
+      "createdDate" : 1794927962.267133
+    },
+    {
       "completedDate" : 1795032770.3384619,
+      "description" : "we need to find a better way to word wrap tasks. maybe they shouldn't be wrapped at all? when the command is running in the terminal everything looks good, but the command run in the plugin is detecting a different terminal width than what the opencode sidebar displays. maybe we add a flag to provide a specific max width and have the sidebar plugin always use that size so it word wraps properly? What are some solutions we could come up with to fix the issue?",
+      "updatedDate" : 1794945127.027235,
       "tags" : [
         "#bug"
       ],
-      "completed" : true,
-      "id" : 77,
+      "title" : "word wrap interfering with plugin",
       "createdDate" : 1794945127.023344,
-      "updatedDate" : 1794945127.027235,
-      "title" : "word wrap interfering with plugin"
+      "completed" : true,
+      "id" : 77
     },
     {
-      "createdDate" : 1795030697.738466,
-      "completed" : true,
-      "description" : "Parse the new --width (short: -W) command-line argument in main.swift's parseArguments() function. Store it as a result string in the args dictionary using the key '--width'. The flag should accept an integer value for maximum terminal width in characters.",
-      "title" : "Add --width\/-W CLI flag parsing",
-      "tags" : [
-        "#working"
-      ],
       "id" : 78,
       "completedDate" : 1795030831.7088761,
-      "updatedDate" : 1795030834.562273
-    },
-    {
-      "title" : "Propagate width value through display call chain",
       "completed" : true,
-      "description" : "Pass the parsed width value from main.swift through to the Display.swift functions. The value needs to flow from the command handler (e.g., 'list') to displayTaskList() and related functions. Use an optional Int parameter so it's backward compatible when not provided.",
-      "completedDate" : 1795031022.327461,
+      "description" : "Parse the new --width (short: -W) command-line argument in main.swift's parseArguments() function. Store it as a result string in the args dictionary using the key '--width'. The flag should accept an integer value for maximum terminal width in characters.",
       "tags" : [
         "#working"
       ],
-      "updatedDate" : 1795031022.3325391,
-      "createdDate" : 1795030697.746172,
-      "id" : 79
+      "title" : "Add --width\/-W CLI flag parsing",
+      "updatedDate" : 1795030834.562273,
+      "createdDate" : 1795030697.738466
     },
     {
-      "completedDate" : 1795031040.8878851,
-      "id" : 80,
-      "description" : "In Display.swift's getTerminalWidth() or display functions, use the provided width value when available instead of always calling ioctl(). Fall back to the existing ioctl detection when no width is specified. The logic should be: if width parameter is provided, use it; otherwise detect via ioctl as before.",
+      "tags" : [
+        "#working"
+      ],
+      "completedDate" : 1795031022.327461,
+      "id" : 79,
+      "createdDate" : 1795030697.746172,
+      "updatedDate" : 1795031022.3325391,
+      "description" : "Pass the parsed width value from main.swift through to the Display.swift functions. The value needs to flow from the command handler (e.g., 'list') to displayTaskList() and related functions. Use an optional Int parameter so it's backward compatible when not provided.",
+      "title" : "Propagate width value through display call chain",
+      "completed" : true
+    },
+    {
       "title" : "Modify Display.swift to use provided width",
-      "updatedDate" : 1795031040.894835,
-      "completed" : true,
+      "id" : 80,
       "createdDate" : 1795030697.753022,
+      "updatedDate" : 1795031040.894835,
       "tags" : [
 
-      ]
+      ],
+      "description" : "In Display.swift's getTerminalWidth() or display functions, use the provided width value when available instead of always calling ioctl(). Fall back to the existing ioctl detection when no width is specified. The logic should be: if width parameter is provided, use it; otherwise detect via ioctl as before.",
+      "completedDate" : 1795031040.8878851,
+      "completed" : true
     },
     {
-      "id" : 81,
-      "title" : "Add tests for width flag",
+      "completedDate" : 1795031430.0167708,
       "updatedDate" : 1795031430.0234818,
+      "title" : "Add tests for width flag",
+      "createdDate" : 1795030697.760288,
+      "id" : 81,
       "tags" : [
         "#working"
       ],
-      "createdDate" : 1795030697.760288,
       "completed" : true,
-      "completedDate" : 1795031430.0167708,
       "description" : "Add unit tests for the --width flag behavior. Test cases: flag parsing works correctly, width value propagates to display, fallback to ioctl still works when flag not provided. Run swift test to verify."
     },
     {
+      "completed" : true,
+      "createdDate" : 1795030697.767195,
+      "description" : "Document the new --width flag in: AGENTS.md (mention the flag and its use case), task-manager skill reference (add to commands table), and README.md if it exists. Explain that plugin users should pass a fixed width (e.g., --width 80) to ensure consistent wrapping.",
+      "completedDate" : 1795031558.682251,
       "tags" : [
         "#working"
       ],
-      "title" : "Update documentation",
       "updatedDate" : 1795031558.6875749,
-      "createdDate" : 1795030697.767195,
-      "completed" : true,
-      "description" : "Document the new --width flag in: AGENTS.md (mention the flag and its use case), task-manager skill reference (add to commands table), and README.md if it exists. Explain that plugin users should pass a fixed width (e.g., --width 80) to ensure consistent wrapping.",
-      "completedDate" : 1795031558.682251,
-      "id" : 82
+      "id" : 82,
+      "title" : "Update documentation"
     },
     {
-      "createdDate" : 1795632344.4092641,
-      "tags" : [
-        "#bug"
-      ],
-      "description" : "GitWork.swift interpolates branch names (derived from user tags) into bash -c commands, which is a shell injection risk. Call git directly with an argument array (no shell), validate branch names against a safe pattern before use, and check exit statuses: checkout, branch creation and merge must report failure instead of printing success, and 'task merge' must NOT mark the task done when the merge conflicts or fails. Add tests for branch name validation and failure paths.",
       "updatedDate" : 1795632344.4117651,
       "title" : "Git safety: direct git calls, branch name validation, exit status checks",
       "id" : 83,
-      "completed" : true,
-      "completedDate" : 1795634451.96788
-    },
-    {
-      "createdDate" : 1795632344.4188209,
+      "description" : "GitWork.swift interpolates branch names (derived from user tags) into bash -c commands, which is a shell injection risk. Call git directly with an argument array (no shell), validate branch names against a safe pattern before use, and check exit statuses: checkout, branch creation and merge must report failure instead of printing success, and 'task merge' must NOT mark the task done when the merge conflicts or fails. Add tests for branch name validation and failure paths.",
+      "completedDate" : 1795634451.96788,
       "tags" : [
         "#bug"
       ],
-      "id" : 84,
-      "completed" : false,
+      "completed" : true,
+      "createdDate" : 1795632344.4092641
+    },
+    {
+      "description" : "Three related TaskStore fixes: (1) loadStore() returns an empty default store when tasks.json is invalid JSON and the next write silently overwrites the corrupt file - instead back it up (tasks.json.corrupt-<timestamp>) before any write and surface a clear error. (2) saveStore() swallows write errors so the CLI reports success on failed writes - propagate the failure with a non-zero exit. (3) Wrap read-modify-write operations in an exclusive file lock (flock) so concurrent invocations from multiple agents cannot clobber each other's updates. Add tests for each behavior.",
       "updatedDate" : 1796059185.891094,
-      "title" : "Protect tasks.json from data loss and concurrent writes",
-      "description" : "Three related TaskStore fixes: (1) loadStore() returns an empty default store when tasks.json is invalid JSON and the next write silently overwrites the corrupt file - instead back it up (tasks.json.corrupt-<timestamp>) before any write and surface a clear error. (2) saveStore() swallows write errors so the CLI reports success on failed writes - propagate the failure with a non-zero exit. (3) Wrap read-modify-write operations in an exclusive file lock (flock) so concurrent invocations from multiple agents cannot clobber each other's updates. Add tests for each behavior."
-    },
-    {
-      "id" : 85,
-      "createdDate" : 1795632344.4263592,
-      "completedDate" : 1796056941.4771371,
-      "description" : "Display.swift: (1) printWrappedTaskContent() wraps over-long words using getTerminalWidth() (live terminal) instead of the width passed in, so the --width\/-W override is ignored for continuation lines, breaking plugin\/CI output. Thread the effective width through. (2) displayTaskLine() computes contentWidth as terminalWidth - prefix.count where prefix includes ANSI escape sequences for the pin marker, so pinned tasks wrap early. Strip escape codes before measuring widths.",
-      "tags" : [
-        "#bug"
-      ],
-      "title" : "Honor --width in word wrap and make width math ANSI-aware",
-      "completed" : true,
-      "updatedDate" : 1795632344.4280601
-    },
-    {
-      "id" : 86,
-      "title" : "Fix reminder id-only delete, remove dead code, fix lint violations",
-      "description" : "main.swift: 'task reminder 5' currently adds a reminder with text '5' because the id-only delete branch is unreachable - fix parsing so a bare numeric id deletes that reminder. Remove dead code: TaskStore.unbacklog() (no CLI command calls it), ProgressMonitor.TerminalAction enum and .interrupted state (unused), the discarded pinnedTasks filter in the list case of main.swift, and the duplicate parseTags free function (keep the store method). Fix the two SwiftLint violations: unneeded_synthesized_initializer in Task.swift and function_body_length in main.swift parseArguments. swiftlint must pass with zero warnings.",
-      "createdDate" : 1795632344.433959,
-      "tags" : [
-        "#bug"
-      ],
+      "createdDate" : 1795632344.4188209,
       "completed" : false,
-      "updatedDate" : 1795632344.43571
+      "id" : 84,
+      "tags" : [
+        "#bug"
+      ],
+      "title" : "Protect tasks.json from data loss and concurrent writes"
     },
     {
-      "updatedDate" : 1795632344.4425931,
+      "createdDate" : 1795632344.4263592,
+      "title" : "Honor --width in word wrap and make width math ANSI-aware",
+      "completedDate" : 1796056941.4771371,
+      "updatedDate" : 1795632344.4280601,
       "completed" : true,
-      "completedDate" : 1796059896.0083718,
-      "id" : 87,
-      "description" : "Add 'task tag <id> <tag>' (adds a tag if absent) and 'task untag <id> <tag>' (removes it) - both documented in README and AGENTS.md but missing; accept tags with or without the # prefix. Sync docs to reality: --help omits work, merge, doctor, progress, tag, untag; README says 'task backlog' views the backlog but the custom command actually adds a #backlog task; --tag help says it must be prefixed with # but the parser auto-adds it. Update README.md, AGENTS.md and showHelp() to match actual behavior. Add tests for tag\/untag.",
+      "description" : "Display.swift: (1) printWrappedTaskContent() wraps over-long words using getTerminalWidth() (live terminal) instead of the width passed in, so the --width\/-W override is ignored for continuation lines, breaking plugin\/CI output. Thread the effective width through. (2) displayTaskLine() computes contentWidth as terminalWidth - prefix.count where prefix includes ANSI escape sequences for the pin marker, so pinned tasks wrap early. Strip escape codes before measuring widths.",
+      "id" : 85,
+      "tags" : [
+        "#bug"
+      ]
+    },
+    {
+      "tags" : [
+        "#bug"
+      ],
+      "id" : 86,
+      "description" : "main.swift: 'task reminder 5' currently adds a reminder with text '5' because the id-only delete branch is unreachable - fix parsing so a bare numeric id deletes that reminder. Remove dead code: TaskStore.unbacklog() (no CLI command calls it), ProgressMonitor.TerminalAction enum and .interrupted state (unused), the discarded pinnedTasks filter in the list case of main.swift, and the duplicate parseTags free function (keep the store method). Fix the two SwiftLint violations: unneeded_synthesized_initializer in Task.swift and function_body_length in main.swift parseArguments. swiftlint must pass with zero warnings.",
+      "completedDate" : 1796149001.0038571,
+      "updatedDate" : 1796149000.9942999,
+      "completed" : true,
+      "title" : "Fix reminder id-only delete, remove dead code, fix lint violations",
+      "createdDate" : 1795632344.433959
+    },
+    {
       "title" : "Implement tag and untag commands; sync help, README and AGENTS.md",
+      "description" : "Add 'task tag <id> <tag>' (adds a tag if absent) and 'task untag <id> <tag>' (removes it) - both documented in README and AGENTS.md but missing; accept tags with or without the # prefix. Sync docs to reality: --help omits work, merge, doctor, progress, tag, untag; README says 'task backlog' views the backlog but the custom command actually adds a #backlog task; --tag help says it must be prefixed with # but the parser auto-adds it. Update README.md, AGENTS.md and showHelp() to match actual behavior. Add tests for tag\/untag.",
+      "updatedDate" : 1795632344.4425931,
+      "createdDate" : 1795632344.4409831,
       "tags" : [
         "#feature"
       ],
-      "createdDate" : 1795632344.4409831
+      "completedDate" : 1796059896.0083718,
+      "id" : 87,
+      "completed" : true
     },
     {
-      "updatedDate" : 1795804990.0847769,
-      "title" : "if agent tag is highlighted orange, displaying the tag is redundant",
       "createdDate" : 1795804990.078285,
-      "id" : 88,
+      "completed" : true,
       "tags" : [
         "#bug"
       ],
+      "title" : "if agent tag is highlighted orange, displaying the tag is redundant",
+      "id" : 88,
       "description" : "don't display agent tags in the list view, because the coloration makes that visible. All tags should still be shown on the task details view.",
-      "completed" : false
+      "completedDate" : 1796149728.9361041,
+      "updatedDate" : 1796149728.9287939
     },
     {
+      "completed" : true,
+      "description" : "In Sources\/task\/Display.swift: add a visibleWidth(_:) helper that strips ANSI CSI escape sequences (ESC[...m) and returns the visible character count. Use it in displayTaskLine() for prefix\/content width math and in printWrappedTaskContent() for continuation-line math. Thread the effective width (the --width\/-W override) through printWrappedTaskContent so it no longer calls getTerminalWidth() live.",
       "completedDate" : 1796056044.5555382,
-      "updatedDate" : 1796056044.563278,
-      "title" : "Add visibleWidth helper and ANSI-aware width math in wrap path",
       "tags" : [
         "#wrapbug"
       ],
-      "completed" : true,
       "id" : 89,
-      "description" : "In Sources\/task\/Display.swift: add a visibleWidth(_:) helper that strips ANSI CSI escape sequences (ESC[...m) and returns the visible character count. Use it in displayTaskLine() for prefix\/content width math and in printWrappedTaskContent() for continuation-line math. Thread the effective width (the --width\/-W override) through printWrappedTaskContent so it no longer calls getTerminalWidth() live.",
+      "title" : "Add visibleWidth helper and ANSI-aware width math in wrap path",
+      "updatedDate" : 1796056044.563278,
       "createdDate" : 1796054097.0377181
     },
     {
-      "title" : "Apply ANSI-aware width math to remaining display sites",
-      "completed" : true,
+      "tags" : [
+        "#wrapbug"
+      ],
+      "completedDate" : 1796056171.390825,
       "description" : "In Sources\/task\/Display.swift: make printWrappedText(), printAsciiTable()\/printTableRow(), and displayTaskDetail() use visibleWidth() for column widths, padding, border\/title line math instead of raw String.count.",
-      "tags" : [
-        "#wrapbug"
-      ],
-      "id" : 90,
-      "updatedDate" : 1796056171.3965259,
       "createdDate" : 1796054097.043633,
-      "completedDate" : 1796056171.390825
+      "completed" : true,
+      "updatedDate" : 1796056171.3965259,
+      "title" : "Apply ANSI-aware width math to remaining display sites",
+      "id" : 90
     },
     {
-      "completed" : true,
       "completedDate" : 1796056774.489356,
-      "title" : "Add tests for ANSI-aware width and --width override",
-      "id" : 91,
       "description" : "In Tests\/taskTests\/taskTests.swift: add tests that (1) --width override limits continuation-line width for long words, (2) pinned\/tagged\/agent-tagged tasks wrap at visible width not raw count, (3) remaining sites (printWrappedText, printAsciiTable, displayTaskDetail) measure visible width.",
-      "updatedDate" : 1796056774.4971719,
-      "createdDate" : 1796054097.0481791,
       "tags" : [
         "#wrapbug"
-      ]
+      ],
+      "title" : "Add tests for ANSI-aware width and --width override",
+      "updatedDate" : 1796056774.4971719,
+      "completed" : true,
+      "id" : 91,
+      "createdDate" : 1796054097.0481791
     },
     {
-      "id" : 92,
-      "createdDate" : 1796057831.054244,
-      "completed" : true,
       "tags" : [
         "#tagndocs"
       ],
-      "completedDate" : 1796058143.0692101,
       "updatedDate" : 1796058143.0763321,
+      "createdDate" : 1796057831.054244,
+      "title" : "Implement task tag and untag commands",
+      "completed" : true,
+      "id" : 92,
       "description" : "Add 'task tag <id> <tag>' (adds a tag if absent, no-op if present) and 'task untag <id> <tag>' (removes the tag) to Sources\/task\/main.swift (parser + dispatch switch) and Sources\/task\/TaskStore.swift (addTag(id:tag:) \/ removeTag(id:tag:) helpers). Tags accept with or without the # prefix (auto-normalized, matching parseTags). Missing task or missing argument -> error message and exit(1), matching existing command conventions. Do NOT implement anything else (no task backlog, no other new commands).",
-      "title" : "Implement task tag and untag commands"
+      "completedDate" : 1796058143.0692101
     },
     {
-      "description" : "Code is the source of truth. (1) showHelp() in Sources\/task\/Display.swift: add all missing real commands - tag, untag, work, merge, doctor, progress, stats - and fix --tag help text (# prefix is auto-added, not required). (2) README.md: remove the phantom 'task backlog' row (command does not exist) and document the real way to view only-backlog tasks: 'task view #backlog' (plus 'task ready <ID>' to remove a task from the backlog). Update tag\/untag rows to reflect tags accept with or without the # prefix. Update any other phantom claims found while reading the README (stats command etc.). (3) AGENTS.md: verify tag\/untag lines and other command claims; only change what is wrong or missing. (4) Do NOT implement anything missing from the docs - only fix the docs to match reality.",
-      "completed" : true,
       "id" : 93,
-      "title" : "Sync showHelp, README and AGENTS.md to actual behavior",
-      "tags" : [
-        "#tagndocs"
-      ],
       "createdDate" : 1796057831.0611949,
       "updatedDate" : 1796058371.5649991,
+      "tags" : [
+        "#tagndocs"
+      ],
+      "completed" : true,
+      "description" : "Code is the source of truth. (1) showHelp() in Sources\/task\/Display.swift: add all missing real commands - tag, untag, work, merge, doctor, progress, stats - and fix --tag help text (# prefix is auto-added, not required). (2) README.md: remove the phantom 'task backlog' row (command does not exist) and document the real way to view only-backlog tasks: 'task view #backlog' (plus 'task ready <ID>' to remove a task from the backlog). Update tag\/untag rows to reflect tags accept with or without the # prefix. Update any other phantom claims found while reading the README (stats command etc.). (3) AGENTS.md: verify tag\/untag lines and other command claims; only change what is wrong or missing. (4) Do NOT implement anything missing from the docs - only fix the docs to match reality.",
+      "title" : "Sync showHelp, README and AGENTS.md to actual behavior",
       "completedDate" : 1796058371.558856
     },
     {
+      "createdDate" : 1796057831.0668221,
+      "updatedDate" : 1796058523.3563299,
       "description" : "In Tests\/taskTests\/taskTests.swift, follow existing conventions (TaskStore + temp file + captureOutput + XCTAssert): tag add works, auto-adds # prefix when missing, is idempotent (no duplicate tag added), bare tag accepted, error\/false for missing task; untag removes tag, no-op\/error for missing tag, false\/error for missing task. Also a test for the argument parser handling tag\/untag (id and tag land in separate keys).",
+      "title" : "Add tests for tag\/untag",
       "completed" : true,
-      "completedDate" : 1796058523.3483281,
       "id" : 94,
+      "completedDate" : 1796058523.3483281,
       "tags" : [
         "#tagndocs"
-      ],
-      "updatedDate" : 1796058523.3563299,
-      "title" : "Add tests for tag\/untag",
-      "createdDate" : 1796057831.0668221
+      ]
     },
     {
-      "completedDate" : 1796061822.684813,
-      "updatedDate" : 1796061822.691885,
-      "title" : "Interactive picker: pure helpers + raw-mode picker",
-      "id" : 95,
+      "description" : "Add Sources\/task\/InteractiveSelect.swift: pickerTasks(store:) helper (uncompleted tasks, same backlog\/showCompleted filter as task list), pure key-reducer, and the raw-mode terminal picker (TTY guard, termios raw mode with defer restore, in-place redraw with '>' cursor, arrows\/j\/k, Enter to select, Esc\/q to cancel).",
       "createdDate" : 1796061223.7992849,
-      "completed" : true,
       "tags" : [
         "#doneselect"
       ],
-      "description" : "Add Sources\/task\/InteractiveSelect.swift: pickerTasks(store:) helper (uncompleted tasks, same backlog\/showCompleted filter as task list), pure key-reducer, and the raw-mode terminal picker (TTY guard, termios raw mode with defer restore, in-place redraw with '>' cursor, arrows\/j\/k, Enter to select, Esc\/q to cancel)."
+      "title" : "Interactive picker: pure helpers + raw-mode picker",
+      "completedDate" : 1796061822.684813,
+      "completed" : true,
+      "id" : 95,
+      "updatedDate" : 1796061822.691885
     },
     {
-      "completedDate" : 1796062521.867749,
-      "updatedDate" : 1796062521.876008,
+      "title" : "Wire interactive picker into done\/complete + help text",
       "id" : 96,
+      "updatedDate" : 1796062521.876008,
+      "description" : "In Sources\/task\/main.swift done\/complete case: no ID -> call selectTaskToComplete; ID present -> unchanged toggle behavior. Empty list -> message + exit 0. Non-TTY -> error + exit 1. Update help text in Sources\/task\/Display.swift (complete <ID> -> complete [ID]).",
       "completed" : true,
       "tags" : [
         "#doneselect"
       ],
-      "description" : "In Sources\/task\/main.swift done\/complete case: no ID -> call selectTaskToComplete; ID present -> unchanged toggle behavior. Empty list -> message + exit 0. Non-TTY -> error + exit 1. Update help text in Sources\/task\/Display.swift (complete <ID> -> complete [ID]).",
-      "title" : "Wire interactive picker into done\/complete + help text",
+      "completedDate" : 1796062521.867749,
       "createdDate" : 1796061223.8055811
     },
     {
-      "completed" : true,
-      "updatedDate" : 1796062973.539613,
-      "completedDate" : 1796062973.5311351,
-      "tags" : [
-        "#doneselect"
-      ],
-      "description" : "AddTests covering pickerTasks filtering (matches task list semantics: backlog\/showCompleted), key-reducer clamping (up\/down at edges, j\/k, Enter, Esc\/q cancel, unknown keys), empty-list path. Tests must run without a TTY.",
       "title" : "Unit tests for pure picker helpers",
-      "createdDate" : 1796061223.8106508,
-      "id" : 97
-    },
-    {
-      "id" : 98,
-      "completedDate" : 1796063103.0246511,
+      "completed" : true,
       "tags" : [
         "#doneselect"
       ],
-      "completed" : true,
-      "updatedDate" : 1796063103.032299,
-      "title" : "Fix indentation of confirmation line after picker selection",
-      "description" : "In raw mode the picker draws rows ending with a bare \\n, leaving the cursor at the end-of-row column on the next line, so the 'Completed task #N' confirmation prints indented (~12 cols). Fix Sources\/task\/InteractiveSelect.swift draw() to use \\r\\n line endings (or equivalent) so the cursor returns to column 0 on the line after the last row. Verify with a PTY harness (script -q \/dev\/null) before\/after.",
-      "createdDate" : 1796062973.545974
+      "updatedDate" : 1796062973.539613,
+      "createdDate" : 1796061223.8106508,
+      "id" : 97,
+      "description" : "AddTests covering pickerTasks filtering (matches task list semantics: backlog\/showCompleted), key-reducer clamping (up\/down at edges, j\/k, Enter, Esc\/q cancel, unknown keys), empty-list path. Tests must run without a TTY.",
+      "completedDate" : 1796062973.5311351
     },
     {
-      "completed" : false,
-      "updatedDate" : 1796069720.1595268,
-      "description" : "we could add comments to tasks to have subagents include details on what it did before completing it.",
-      "createdDate" : 1796069720.152107,
-      "id" : 99,
+      "createdDate" : 1796062973.545974,
+      "description" : "In raw mode the picker draws rows ending with a bare \\n, leaving the cursor at the end-of-row column on the next line, so the 'Completed task #N' confirmation prints indented (~12 cols). Fix Sources\/task\/InteractiveSelect.swift draw() to use \\r\\n line endings (or equivalent) so the cursor returns to column 0 on the line after the last row. Verify with a PTY harness (script -q \/dev\/null) before\/after.",
+      "completedDate" : 1796063103.0246511,
+      "title" : "Fix indentation of confirmation line after picker selection",
+      "id" : 98,
+      "tags" : [
+        "#doneselect"
+      ],
+      "updatedDate" : 1796063103.032299,
+      "completed" : true
+    },
+    {
       "title" : "comments",
+      "id" : 99,
       "tags" : [
         "#feature"
-      ]
+      ],
+      "description" : "we could add comments to tasks to have subagents include details on what it did before completing it.",
+      "updatedDate" : 1796069720.1595268,
+      "createdDate" : 1796069720.152107,
+      "completed" : false
     },
     {
+      "updatedDate" : 1796151818.1996989,
+      "title" : "update description",
       "description" : "We should figure out a better way to update the description or title by hand. id like the ability to have some sort of interactable terminal element so i can maybe modify a single word or add a phrase. better yet, the contents of the value could open up in vim, allow me to make the edit, and then after saving it could update the content? I dont want to see the tasks.json inside vim, just the field i am editing.",
       "createdDate" : 1796069805.5915971,
-      "title" : "update description",
-      "completed" : false,
-      "updatedDate" : 1796069805.597743,
       "id" : 100,
+      "completed" : false,
       "tags" : [
-        "#bug"
+        "#bug",
+        "#working"
       ]
     },
     {
+      "completedDate" : 1796144221.0241849,
       "id" : 101,
       "updatedDate" : 1796144221.0163159,
+      "description" : "--all is documented as 'Show all tasks (completed and backlog)' but the list command ignores it: it applies displayLimit\/tagDisplayLimit and the showCompleted\/showBacklog config filters regardless. Make --all override displayLimit, tagDisplayLimit, showCompleted and showBacklog, and compute header counts from the unfiltered set. Also verify view behavior and add regression tests.",
       "tags" : [
         "#bugfix"
       ],
       "completed" : true,
-      "createdDate" : 1796140657.174284,
       "title" : "Fix --all flag: show all tasks in list\/view",
-      "description" : "--all is documented as 'Show all tasks (completed and backlog)' but the list command ignores it: it applies displayLimit\/tagDisplayLimit and the showCompleted\/showBacklog config filters regardless. Make --all override displayLimit, tagDisplayLimit, showCompleted and showBacklog, and compute header counts from the unfiltered set. Also verify view behavior and add regression tests.",
-      "completedDate" : 1796144221.0241849
+      "createdDate" : 1796140657.174284
+    },
+    {
+      "tags" : [
+        "#backlog"
+      ],
+      "description" : "A full terminal UI for editing both fields at once (side-by-side or form-style), instead of the field-picker flow built in #100. Keyboard-navigable, vim-like editing experience without leaving the terminal.",
+      "completed" : false,
+      "title" : "Full TUI for title + description editing",
+      "id" : 102,
+      "createdDate" : 1796151818.1904159
+    },
+    {
+      "id" : 103,
+      "createdDate" : 1796156397.691709,
+      "description" : "",
+      "completed" : false,
+      "title" : "test"
     }
   ]
 }
