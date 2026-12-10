@@ -224,6 +224,14 @@ private func runEditor(editorCommand: String, filePath: String) -> Bool {
     let process = Process()
     process.launchPath = editorPath
     process.arguments = editorArgs + [filePath]
+    // vim spawned via Process hangs silently when the ambient locale env is set
+    // (verified on this machine: LC_ALL=en_US.UTF-8 / LC_CTYPE / LANG cause zero
+    // output; the C locale renders fine). Force the editor into the C locale.
+    var editorEnv = ProcessInfo.processInfo.environment
+    editorEnv["LC_ALL"] = "C"
+    editorEnv["LC_CTYPE"] = "C"
+    editorEnv["LANG"] = "C"
+    process.environment = editorEnv
     process.launch()
     process.waitUntilExit()
     return true
