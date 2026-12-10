@@ -212,29 +212,83 @@ private func writeEditFile(_ filePath: String, value: String) throws {
     try textToWrite.write(toFile: filePath, atomically: true, encoding: .utf8)
 }
 
+/// The outcome of a single editor launch attempt.
+private enum EditorRunOutcome {
+    /// The editor launched and exited with status 0.
+    case success
+    /// The editor binary could not be resolved/found.
+    case notFound
+    /// The editor could not be launched, or exited non-zero or was killed by a
+    /// signal. The message is human-readable and is surfaced to the user as-is.
+    case failed(String)
+}
+
 /// Spawns the editor subprocess inheriting stdin/stdout/stderr and waits for it.
-/// Returns false only when the editor binary cannot be resolved/found; otherwise the
-/// editor runs to completion or fails in its own right (vim is the user's responsibility).
-private func runEditor(editorCommand: String, filePath: String) -> Bool {
+///
+/// Uses `posix_spawn` (Darwin C API) rather than Foundation `Process`: Foundation
+/// `Process` puts the child in its own process group, which leaves interactive TUI
+/// editors without the foreground terminal — vim silently renders nothing and hangs.
+/// `posix_spawn` keeps the child in the current process group, so the editor owns
+/// the foreground terminal (verified working on this machine).
+///
+/// The null `envp` argument means the child inherits this process's environment, so
+/// the editor sees the user's ambient locale settings (UTF-8). Do NOT force a C
+/// locale here — forcing LC_ALL=C makes vim fail to parse UTF-8 content in the
+/// user's .vimrc (E1512).
+///
+/// `argv` is built as [editorPath, editorArgs..., filePath], with argv[0] the
+/// resolved editor path. The strdup'd argv buffers are kept alive for the lifetime
+/// of the child process and freed once `waitpid` returns.
+private func runEditor(editorCommand: String, filePath: String) -> EditorRunOutcome {
     let parts = editorCommand.split(separator: " ").map(String.init)
-    guard let editorName = parts.first, !editorName.isEmpty else { return false }
-    guard let editorPath = resolveEditorPath(editorName) else { return false }
+    guard let editorName = parts.first, !editorName.isEmpty else { return .notFound }
+    guard let editorPath = resolveEditorPath(editorName) else { return .notFound }
 
     let editorArgs = Array(parts.dropFirst())
-    let process = Process()
-    process.launchPath = editorPath
-    process.arguments = editorArgs + [filePath]
-    // vim spawned via Process hangs silently when the ambient locale env is set
-    // (verified on this machine: LC_ALL=en_US.UTF-8 / LC_CTYPE / LANG cause zero
-    // output; the C locale renders fine). Force the editor into the C locale.
-    var editorEnv = ProcessInfo.processInfo.environment
-    editorEnv["LC_ALL"] = "C"
-    editorEnv["LC_CTYPE"] = "C"
-    editorEnv["LANG"] = "C"
-    process.environment = editorEnv
-    process.launch()
-    process.waitUntilExit()
-    return true
+
+    // Build the C argv buffer: [editorPath, editorArgs..., filePath, nil].
+    let argvStrings = [editorPath] + editorArgs + [filePath]
+    var argv = argvStrings.map { strdup($0) }
+    argv.append(nil)
+
+    var pid: pid_t = 0
+    var status: Int32 = 0
+
+    let spawnResult = posix_spawn(&pid, editorPath, nil, nil, &argv, nil)
+    guard spawnResult == 0 else {
+        for argument in argv { free(argument) }
+        let reason = String(cString: strerror(spawnResult))
+        return .failed("could not launch editor '\(editorName)': \(reason)")
+    }
+
+    let waitResult = waitpid(pid, &status, 0)
+    for argument in argv { free(argument) }
+
+    guard waitResult == pid else {
+        return .failed("could not reap editor '\(editorName)'")
+    }
+
+    // Darwin wait-status decoding (sys/wait.h). The WIFEXITED/WEXITSTATUS macros
+    // are not importable into Swift, so decode them manually:
+    //   _WSTATUS(x) = x & 127
+    //   WIFEXITED  = (_WSTATUS == 0)
+    //   WEXITSTATUS = (x >> 8) & 0xff   (under __DARWIN_UNIX03)
+    //   WIFSIGNALED = (_WSTATUS != 0 && _WSTATUS != _WSTOPPED(0177))
+    //   WTERMSIG   = _WSTATUS
+    let wStatus = status & 0x7f
+    if wStatus == 0 {
+        // Exited normally; extract the exit code.
+        let exitStatus = (status >> 8) & 0xff
+        if exitStatus == 0 {
+            return .success
+        }
+        return .failed("editor exited with status \(exitStatus)")
+    } else if wStatus != 0x7f {
+        // Killed by a signal (wStatus == the signal number).
+        return .failed("editor killed by signal \(wStatus)")
+    }
+    // Stopped state is unexpected (we pass no WUNTRACED flag) — treat as failure.
+    return .failed("editor stopped unexpectedly")
 }
 
 /// Runs the interactive edit session for a task: field picker → editor →
@@ -261,8 +315,13 @@ func editTaskField(store: TaskStore, task: Task) -> EditResult {
 
     let editorCommand = resolveEditorCommand()
     let editorName = editorCommand.split(separator: " ").first.map(String.init) ?? editorCommand
-    guard runEditor(editorCommand: editorCommand, filePath: filePath) else {
+    switch runEditor(editorCommand: editorCommand, filePath: filePath) {
+    case .success:
+        break // continue to read-back
+    case .notFound:
         return .error("could not launch editor '\(editorName)'")
+    case .failed(let message):
+        return .error(message)
     }
 
     if !FileManager.default.fileExists(atPath: filePath) {
