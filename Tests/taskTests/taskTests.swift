@@ -2579,3 +2579,91 @@ final class EditorHelpersTests: XCTestCase {
         XCTAssertNotEqual(titlePath, descPath)
     }
 }
+
+final class EditorLaunchTests: XCTestCase {
+    private var tempPaths: [String] = []
+
+    override func tearDown() {
+        super.tearDown()
+        for path in tempPaths {
+            try? FileManager.default.removeItem(atPath: path)
+        }
+        tempPaths.removeAll()
+    }
+
+    private func makeTempPath(_ prefix: String) -> String {
+        let path = NSTemporaryDirectory() + "editor_launch_\(prefix)_\(UUID().uuidString)"
+        tempPaths.append(path)
+        return path
+    }
+
+    private func writeStubEditor(_ body: String) -> String? {
+        let path = makeTempPath("stub_editor")
+        do {
+            try body.write(toFile: path, atomically: true, encoding: .utf8)
+            try FileManager.default.setAttributes([.posixPermissions: Int(0o755)], ofItemAtPath: path)
+        } catch {
+            XCTFail("could not write stub editor: \(error)")
+            return nil
+        }
+        return path
+    }
+
+    func testRunEditorSuccessCase() {
+        let filePath = makeTempPath("target")
+        // NB: /bin/true is unavailable on this machine (/bin has no true binary); /usr/bin/true exits 0.
+        let outcome = runEditor(editorCommand: "/usr/bin/true", filePath: filePath)
+
+        guard case .success = outcome else {
+            XCTFail("expected .success, got \(outcome)")
+            return
+        }
+    }
+
+    func testRunEditorUnresolvableBinaryReturnsNotFound() {
+        let filePath = makeTempPath("target")
+        let outcome = runEditor(editorCommand: "definitely-nonexistent-binary-xyz-123", filePath: filePath)
+
+        guard case .notFound = outcome else {
+            XCTFail("expected .notFound, got \(outcome)")
+            return
+        }
+    }
+
+    func testRunEditorNonZeroExitReportsFailedWithStatus() {
+        guard let scriptPath = writeStubEditor("#!/bin/sh\nexit 3\n") else { return }
+        let filePath = makeTempPath("target")
+        let outcome = runEditor(editorCommand: scriptPath, filePath: filePath)
+
+        guard case .failed(let message) = outcome else {
+            XCTFail("expected .failed, got \(outcome)")
+            return
+        }
+        XCTAssertEqual(message, "editor exited with status 3")
+    }
+
+    func testRunEditorPassesFilePathAsArgumentToEditor() {
+        let markerPath = makeTempPath("marker")
+        guard let scriptPath = writeStubEditor("#!/bin/sh\nprintf '%s' \"$1\" > '\(markerPath)'\n") else { return }
+        let outcome = runEditor(editorCommand: scriptPath, filePath: markerPath)
+
+        guard case .success = outcome else {
+            XCTFail("expected .success, got \(outcome)")
+            return
+        }
+        let contents = try? String(contentsOfFile: markerPath, encoding: .utf8)
+        XCTAssertEqual(contents, markerPath)
+    }
+
+    func testRunEditorSplitsEditorCommandArgumentsOnSpaces() {
+        let markerPath = makeTempPath("marker")
+        let filePath = makeTempPath("target")
+        let outcome = runEditor(editorCommand: "/usr/bin/touch \(markerPath)", filePath: filePath)
+
+        guard case .success = outcome else {
+            XCTFail("expected .success, got \(outcome)")
+            return
+        }
+        XCTAssertTrue(FileManager.default.fileExists(atPath: markerPath))
+    }
+}

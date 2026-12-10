@@ -213,7 +213,7 @@ private func writeEditFile(_ filePath: String, value: String) throws {
 }
 
 /// The outcome of a single editor launch attempt.
-private enum EditorRunOutcome {
+enum EditorRunOutcome {
     /// The editor launched and exited with status 0.
     case success
     /// The editor binary could not be resolved/found.
@@ -239,7 +239,7 @@ private enum EditorRunOutcome {
 /// `argv` is built as [editorPath, editorArgs..., filePath], with argv[0] the
 /// resolved editor path. The strdup'd argv buffers are kept alive for the lifetime
 /// of the child process and freed once `waitpid` returns.
-private func runEditor(editorCommand: String, filePath: String) -> EditorRunOutcome {
+func runEditor(editorCommand: String, filePath: String) -> EditorRunOutcome {
     let parts = editorCommand.split(separator: " ").map(String.init)
     guard let editorName = parts.first, !editorName.isEmpty else { return .notFound }
     guard let editorPath = resolveEditorPath(editorName) else { return .notFound }

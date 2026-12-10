@@ -72,11 +72,24 @@ Tags can be prefixed with `#` (optional).
 
 ### Updating Tasks
 
+With flags, the task is updated directly:
+
 ```bash
 ./task update <ID> --title "New title"
 ./task update <ID> --description "New description"
 ./task update <ID> --tag "#newtag"
 ```
+
+Interactive mode — `./task update <ID>` with no flags opens an interactive edit session:
+
+1. A picker lets you choose which field to edit (`title` or `description`).
+2. The chosen field's current value is written to a temp file (NOT `tasks.json`) and
+   opened in `$VISUAL` / `$EDITOR` (default: `vim`).
+3. Once the editor exits, the edited value is normalized (whitespace collapsed into a
+   single line for the title; internal newlines preserved for the description) and saved.
+
+The temp file is cleaned up automatically after the session. If the editor exits with a
+non-zero status, the failure is reported as an error and nothing is saved.
 
 ### Deleting and Completing Tasks
 
