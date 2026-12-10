@@ -2103,6 +2103,102 @@ final class TagCommandTests: XCTestCase {
         XCTAssertNil(raw?["tags"])
     }
 
+    // MARK: removeTagFromAll
+
+    func testRemoveTagFromAllRemovesTagFromMultipleTasks() {
+        let task1 = store.add(title: "Task 1", description: "", tags: ["#urgent", "#other"])
+        let task2 = store.add(title: "Task 2", description: "", tags: ["#urgent", "#stay"])
+        let task3 = store.add(title: "Task 3", description: "", tags: ["#other"])
+
+        let result = store.removeTagFromAll(tag: "#urgent")
+
+        XCTAssertEqual(result, [task1.id, task2.id])
+
+        let retrieved1 = store.getTask(id: task1.id)
+        XCTAssertEqual(retrieved1?.tags, ["#other"])
+
+        let retrieved2 = store.getTask(id: task2.id)
+        XCTAssertEqual(retrieved2?.tags, ["#stay"])
+
+        let retrieved3 = store.getTask(id: task3.id)
+        XCTAssertEqual(retrieved3?.tags, ["#other"])
+    }
+
+    func testRemoveTagFromAllSkipsTasksWithoutTag() {
+        let task1 = store.add(title: "Task 1", description: "", tags: ["#urgent"])
+        let task2 = store.add(title: "Task 2", description: "", tags: ["#other"])
+
+        let result = store.removeTagFromAll(tag: "#urgent")
+
+        XCTAssertEqual(result, [task1.id])
+
+        let retrieved2 = store.getTask(id: task2.id)
+        XCTAssertEqual(retrieved2?.tags, ["#other"])
+    }
+
+    func testRemoveTagFromAllAutoAddsHashPrefix() {
+        let task = store.add(title: "Tag me", description: "", tags: ["#urgent"])
+
+        let result = store.removeTagFromAll(tag: "urgent")
+
+        XCTAssertEqual(result, [task.id])
+        let retrieved = store.getTask(id: task.id)
+        XCTAssertFalse(retrieved?.tags.contains("#urgent") ?? true)
+    }
+
+    func testRemoveTagFromAllRemovesTagsKeyWhenLastTagRemoved() {
+        let task = store.add(title: "Tag me", description: "", tags: ["#urgent"])
+
+        let result = store.removeTagFromAll(tag: "#urgent")
+
+        XCTAssertEqual(result, [task.id])
+        let retrieved = store.getTask(id: task.id)
+        XCTAssertTrue(retrieved?.tags.isEmpty ?? false)
+
+        let raw = rawTaskDict(task.id)
+        XCTAssertNotNil(raw)
+        XCTAssertNil(raw?["tags"])
+    }
+
+    func testRemoveTagFromAllSetsUpdatedDate() {
+        let task = store.add(title: "Tag me", description: "", tags: ["#urgent"])
+
+        let result = store.removeTagFromAll(tag: "#urgent")
+
+        XCTAssertEqual(result, [task.id])
+        let retrieved = store.getTask(id: task.id)
+        XCTAssertNotNil(retrieved?.updatedDate)
+
+        let raw = rawTaskDict(task.id)
+        XCTAssertNotNil(raw?["updatedDate"])
+    }
+
+    func testRemoveTagFromAllReturnsIdsInStoreOrder() {
+        let task1 = store.add(title: "Task 1", description: "", tags: ["#urgent"])
+        let task2 = store.add(title: "Task 2", description: "", tags: ["#other"])
+        let task3 = store.add(title: "Task 3", description: "", tags: ["#urgent"])
+        let task4 = store.add(title: "Task 4", description: "", tags: ["#urgent", "#other"])
+
+        let result = store.removeTagFromAll(tag: "#urgent")
+
+        XCTAssertEqual(result, [task1.id, task3.id, task4.id])
+    }
+
+    func testRemoveTagFromAllNoMatchLeavesTasksUnchanged() {
+        let task = store.add(title: "Tag me", description: "", tags: ["#other"])
+
+        let result = store.removeTagFromAll(tag: "#urgent")
+
+        XCTAssertEqual(result, [])
+        let retrieved = store.getTask(id: task.id)
+        XCTAssertEqual(retrieved?.tags, ["#other"])
+        XCTAssertNil(retrieved?.updatedDate)
+
+        let raw = rawTaskDict(task.id)
+        XCTAssertNotNil(raw)
+        XCTAssertNil(raw?["updatedDate"])
+    }
+
     // MARK: - List --all Flag Tests
 
     func testParseArgumentsAllFlagLong() {
@@ -2281,6 +2377,53 @@ final class TagCommandTests: XCTestCase {
     func testParseArgumentsReminderAddNumericText() {
         let args = parseArguments(["task", "reminder", "add", "5"])
         XCTAssertEqual(args["text"], "add 5")
+        XCTAssertNil(args["id"])
+    }
+
+    // MARK: - Untag Parse Tests
+
+    func testParseArgumentsUntagTagOnly() {
+        let args = parseArguments(["task", "untag", "working"])
+        XCTAssertEqual(args["command"], "untag")
+        XCTAssertEqual(args["tag"], "working")
+        XCTAssertNil(args["id"])
+        XCTAssertNil(args["extra"])
+    }
+
+    func testParseArgumentsUntagPrefixedTagOnly() {
+        let args = parseArguments(["task", "untag", "#working"])
+        XCTAssertEqual(args["command"], "untag")
+        XCTAssertEqual(args["tag"], "#working")
+        XCTAssertNil(args["id"])
+    }
+
+    func testParseArgumentsUntagIdModeRegression() {
+        let args = parseArguments(["task", "untag", "5", "#urgent"])
+        XCTAssertEqual(args["command"], "untag")
+        XCTAssertEqual(args["id"], "5")
+        XCTAssertEqual(args["tag"], "#urgent")
+    }
+
+    func testParseArgumentsUntagTagOnlyWithStrayExtra() {
+        let args = parseArguments(["task", "untag", "working", "5"])
+        XCTAssertEqual(args["command"], "untag")
+        XCTAssertEqual(args["tag"], "working")
+        XCTAssertEqual(args["extra"], "5")
+        XCTAssertNil(args["id"])
+    }
+
+    func testParseArgumentsUntagTagCommandRegression() {
+        let args = parseArguments(["task", "tag", "5", "working"])
+        XCTAssertEqual(args["command"], "tag")
+        XCTAssertEqual(args["id"], "5")
+        XCTAssertEqual(args["tag"], "working")
+    }
+
+    func testParseArgumentsUntagExtraNotOverwritten() {
+        let args = parseArguments(["task", "untag", "working", "#urgent", "ignored"])
+        XCTAssertEqual(args["command"], "untag")
+        XCTAssertEqual(args["tag"], "working")
+        XCTAssertEqual(args["extra"], "#urgent")
         XCTAssertNil(args["id"])
     }
 }

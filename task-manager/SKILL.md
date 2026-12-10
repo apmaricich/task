@@ -70,6 +70,8 @@ task tag <id> #working
 task untag <id> #working
 ```
 
+To remove a tag from every task that has it, omit the task ID: `task untag <tag>`.
+
 Tasks with agent tags display a green `>` prefix and orange task title in the task list.
 
 ## Common Operations

@@ -57,11 +57,23 @@ func handleCommandArg(_ arg: String, remainingArgs: [String], result: inout [Str
         result["value"] = arg
     } else if result["command"] == "command" && result["id"] == nil {
         result["id"] = arg
-    } else if result["command"] == "tag" || result["command"] == "untag" {
+    } else if result["command"] == "tag" {
         if result["id"] == nil {
             result["id"] = arg
         } else if result["tag"] == nil {
             result["tag"] = arg
+        }
+    } else if result["command"] == "untag" {
+        if result["id"] == nil && result["tag"] == nil {
+            if arg.allSatisfy({ $0.isNumber }) {
+                result["id"] = arg
+            } else {
+                result["tag"] = arg
+            }
+        } else if result["id"] != nil && result["tag"] == nil {
+            result["tag"] = arg
+        } else if result["extra"] == nil {
+            result["extra"] = arg
         }
     } else if result["command"] == "reminder" {
         parseReminderArg(arg, remainingArgs: remainingArgs, result: &result)
@@ -417,20 +429,40 @@ if args["--help"] != nil {
         }
 
     case "untag":
-        guard let idStr = args["id"], let id = Int(idStr) else {
-            print("Error: task ID is required")
+        if let extra = args["extra"] {
+            print("Error: unexpected argument '\(extra)'")
             exit(1)
         }
-        guard let tag = args["tag"], !tag.isEmpty else {
-            print("Error: tag is required")
-            exit(1)
-        }
-        let normalizedTag = tag.hasPrefix("#") ? tag : "#" + tag
-        if store.removeTag(id: id, tag: tag) {
-            print("Task #\(id) untagged \(normalizedTag)")
+        if let idStr = args["id"], !idStr.isEmpty {
+            guard let id = Int(idStr) else {
+                print("Error: task ID is required")
+                exit(1)
+            }
+            guard let tag = args["tag"], !tag.isEmpty else {
+                print("Error: tag is required")
+                exit(1)
+            }
+            let normalizedTag = tag.hasPrefix("#") ? tag : "#" + tag
+            if store.removeTag(id: id, tag: tag) {
+                print("Task #\(id) untagged \(normalizedTag)")
+            } else {
+                print("Error: task #\(id) not found")
+                exit(1)
+            }
         } else {
-            print("Error: task #\(id) not found")
-            exit(1)
+            guard let tag = args["tag"], !tag.isEmpty else {
+                print("Error: tag is required")
+                exit(1)
+            }
+            let normalizedTag = tag.hasPrefix("#") ? tag : "#" + tag
+            let affected = store.removeTagFromAll(tag: tag)
+            if affected.isEmpty {
+                print("No tasks have tag \(normalizedTag)")
+            } else {
+                let ids = affected.map { "#\($0)" }.joined(separator: ", ")
+                let noun = affected.count == 1 ? "task" : "tasks"
+                print("Removed \(normalizedTag) from \(affected.count) \(noun): \(ids)")
+            }
         }
 
     case "progress":

@@ -97,7 +97,7 @@ Tags can be prefixed with `#` (optional).
 | Delete task | `task delete <ID>` |
 | Complete task | `task done <ID>` |
 | Add tag | `task tag <ID> "tag"` (# optional) |
-| Remove tag | `task untag <ID> "tag"` (# optional) |
+| Remove tag | `task untag <ID> "tag"` (# optional) — or all tasks: `task untag "tag"` |
 | Pin task | `task pin <ID>` |
 | Add reminder | `task reminder add "text"` |
 | Delete reminder | `task reminder delete <id>` |

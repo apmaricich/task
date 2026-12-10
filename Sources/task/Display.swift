@@ -441,6 +441,7 @@ func showHelp() {
     print("  progress [tag]          Monitor task progress (blocks until complete)")
     print("  tag <ID> <tag>          Add a tag to a task")
     print("  untag <ID> <tag>        Remove a tag from a task")
+    print("  untag <tag>             Remove a tag from all tasks that have it")
     print("  work <ID>               Create or checkout the task's git branch")
     print("  merge <ID>              Merge the task's branch and complete the task")
     print("  doctor                  Validate tasks.json")

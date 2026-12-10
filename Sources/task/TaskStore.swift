@@ -404,6 +404,39 @@ class TaskStore {
         return true
     }
 
+    /// Removes a tag from every task that has it. Returns the IDs of tasks that were modified.
+    func removeTagFromAll(tag: String) -> [Int] {
+        var store = loadStore()
+        var tasks = store["tasks"] as? [[String: Any]] ?? []
+        let normalized = tag.hasPrefix("#") ? tag : "#" + tag
+        var modifiedIds: [Int] = []
+        var modified = false
+
+        for index in tasks.indices {
+            var tags = tasks[index]["tags"] as? [String] ?? []
+            guard let tagIndex = tags.firstIndex(of: normalized) else { continue }
+
+            tags.remove(at: tagIndex)
+            if tags.isEmpty {
+                tasks[index].removeValue(forKey: "tags")
+            } else {
+                tasks[index]["tags"] = tags
+            }
+            tasks[index]["updatedDate"] = Date().timeIntervalSince1970
+
+            if let id = tasks[index]["id"] as? Int {
+                modifiedIds.append(id)
+            }
+            modified = true
+        }
+
+        guard modified else { return [] }
+
+        store["tasks"] = tasks
+        saveStore(store)
+        return modifiedIds
+    }
+
     func readyTask(id: Int) -> Bool {
         var store = loadStore()
         var tasks = store["tasks"] as? [[String: Any]] ?? []
