@@ -232,3 +232,91 @@ final class ReduceUIInputKeyTests: XCTestCase {
         XCTAssertEqual(intent, .none)
     }
 }
+
+// MARK: - Search purpose (slice 5)
+
+final class SearchPurposeUIInputTests: XCTestCase {
+    private func searchModel(inputText: String = "", searchText: String = "") -> TaskUI {
+        var state = TaskUI()
+        state.mode = .input
+        state.inputPurpose = .search
+        state.inputText = inputText
+        state.searchText = searchText
+        return state
+    }
+
+    // Live filter: every keystroke keeps searchText in sync with inputText.
+    func testAppendSyncsSearchTextLive() {
+        let (next, intent) = reduceUIInputKey(.append("a"), searchModel(inputText: "b", searchText: "b"))
+        XCTAssertEqual(next.inputText, "ba")
+        XCTAssertEqual(next.searchText, "ba", "the filter is live — it tracks the prompt")
+        XCTAssertEqual(next.mode, .input)
+        XCTAssertEqual(intent, .none)
+    }
+
+    func testBackspaceSyncsSearchTextLive() {
+        let (next, intent) = reduceUIInputKey(.backspace, searchModel(inputText: "abc", searchText: "abc"))
+        XCTAssertEqual(next.inputText, "ab")
+        XCTAssertEqual(next.searchText, "ab")
+        XCTAssertEqual(intent, .none)
+    }
+
+    func testBackspaceOnEmptyKeepsSearchTextEmpty() {
+        let (next, intent) = reduceUIInputKey(.backspace, searchModel())
+        XCTAssertEqual(next.inputText, "")
+        XCTAssertEqual(next.searchText, "")
+        XCTAssertEqual(intent, .none)
+    }
+
+    // Enter only closes the prompt — the filter is already live.
+    func testEnterKeepsRawSearchTextAndLeavesInputMode() {
+        let (next, intent) = reduceUIInputKey(.enter, searchModel(inputText: "ship", searchText: "ship"))
+        XCTAssertEqual(next.mode, .normal)
+        XCTAssertEqual(next.inputText, "")
+        XCTAssertEqual(next.searchText, "ship", "the raw typed text stays as the active filter")
+        XCTAssertEqual(intent, .none)
+    }
+
+    func testEnterKeepsRawWhitespaceFilter() {
+        // Raw text is kept as-is (matchesSearch trims it to "no filter").
+        let (next, _) = reduceUIInputKey(.enter, searchModel(inputText: "  ", searchText: "  "))
+        XCTAssertEqual(next.mode, .normal)
+        XCTAssertEqual(next.searchText, "  ")
+    }
+
+    func testEnterWithEmptyPromptKeepsEmptyFilter() {
+        let (next, intent) = reduceUIInputKey(.enter, searchModel(inputText: "", searchText: ""))
+        XCTAssertEqual(next.mode, .normal)
+        XCTAssertEqual(next.searchText, "")
+        XCTAssertEqual(intent, .none)
+    }
+
+    // Cancel drops the filter entirely.
+    func testCancelDropsTheFilter() {
+        let (next, intent) = reduceUIInputKey(.cancel, searchModel(inputText: "abc", searchText: "abc"))
+        XCTAssertEqual(next.mode, .normal)
+        XCTAssertEqual(next.inputText, "")
+        XCTAssertEqual(next.searchText, "", "cancel must drop the filter — the full list comes back")
+        XCTAssertEqual(intent, .none)
+    }
+
+    func testOtherLeavesEverythingUnchanged() {
+        let (next, intent) = reduceUIInputKey(.other, searchModel(inputText: "abc", searchText: "abc"))
+        XCTAssertEqual(next.inputText, "abc")
+        XCTAssertEqual(next.searchText, "abc")
+        XCTAssertEqual(next.mode, .input)
+        XCTAssertEqual(intent, .none)
+    }
+
+    // A search model with a stale add-purpose draft must not emit .addTask.
+    func testSearchPurposeEnterDoesNotEmitAddTask() {
+        let (_, intent) = reduceUIInputKey(.enter, searchModel(inputText: "ship", searchText: "ship"))
+        XCTAssertEqual(intent, .none)
+    }
+
+    // The default inputPurpose is .add (the add path is the default).
+    func testDefaultInputPurposeIsAdd() {
+        let state = TaskUI()
+        XCTAssertEqual(state.inputPurpose, .add)
+    }
+}

@@ -89,7 +89,8 @@ func parseUIInputKey(_ bytes: [UInt8]) -> (UIInputKey, Int) {
 /// is handled, and no task is ever created here — the `.addTask` intent is the
 /// only channel, exactly like toggleDone/deleteTask.
 ///
-/// Rules:
+/// Rules (the purpose of the input — .add or .search — branches everything):
+/// .add purpose (slice 3 — unchanged):
 ///   .append(let ch) -> inputText += ch (intent .none)
 ///   .backspace      -> remove the last char (no-op when empty) (intent .none)
 ///   .enter          -> normalize with trimAndNormalizeFieldValue (.title):
@@ -99,7 +100,61 @@ func parseUIInputKey(_ bytes: [UInt8]) -> (UIInputKey, Int) {
 ///                         intent .addTask(title: normalized)
 ///   .cancel         -> mode .normal, inputText "", .none
 ///   .other          -> everything unchanged, .none
+/// .search purpose (slice 5 — the filter is live):
+///   .append(let ch) / .backspace -> inputText tracks the typed text AND
+///                       searchText is synced to it on every keystroke, so
+///                       the frame re-filters live (intent .none)
+///   .enter          -> mode .normal, inputText "", searchText = the raw typed
+///                       text (empty means no filter); the filter is already
+///                       live — Enter only closes the prompt
+///   .cancel         -> mode .normal, inputText "", searchText "" — the prompt
+///                       evaporates and the full list comes back
+///   .other          -> everything unchanged, .none
 func reduceUIInputKey(_ key: UIInputKey, _ model: TaskUI) -> (TaskUI, UIIntent) {
+    switch model.inputPurpose {
+    case .search:
+        return reduceSearchInputKey(key, model)
+    case .add:
+        return reduceAddInputKey(key, model)
+    }
+}
+
+/// Reduces a key press in search-purpose input mode (the live filter).
+private func reduceSearchInputKey(_ key: UIInputKey, _ model: TaskUI) -> (TaskUI, UIIntent) {
+    var next = model
+
+    switch key {
+    case .append(let character):
+        next.inputText += character
+        next.searchText = next.inputText
+        return (next, .none)
+    case .backspace:
+        if !next.inputText.isEmpty {
+            next.inputText.removeLast()
+        }
+        next.searchText = next.inputText
+        return (next, .none)
+    case .enter:
+        // Enter only closes the prompt — the filter is ALREADY live. Keep
+        // the raw typed text as the active filter (empty = no filter).
+        next.searchText = next.inputText
+        next.mode = .normal
+        next.inputText = ""
+        return (next, .none)
+    case .cancel:
+        // Cancel DROPS the filter: the prompt evaporates and the full list
+        // comes back.
+        next.mode = .normal
+        next.inputText = ""
+        next.searchText = ""
+        return (next, .none)
+    case .other:
+        return (next, .none)
+    }
+}
+
+/// Reduces a key press in add-purpose input mode (slice 3 — unchanged).
+private func reduceAddInputKey(_ key: UIInputKey, _ model: TaskUI) -> (TaskUI, UIIntent) {
     var next = model
 
     switch key {

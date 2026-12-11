@@ -129,7 +129,8 @@ final class UIActionMutationsTests: XCTestCase {
             sortField: store.getSortField(),
             pinTags: store.getPinTags(),
             backlogTags: store.getBacklogTags(),
-            agentTags: store.getAgentTags()
+            agentTags: store.getAgentTags(),
+            reminders: store.reminders()
         )
 
         // The added task is in the row list, and the host can select it by
@@ -161,7 +162,8 @@ final class UIActionMutationsTests: XCTestCase {
             sortField: store.getSortField(),
             pinTags: store.getPinTags(),
             backlogTags: store.getBacklogTags(),
-            agentTags: store.getAgentTags()
+            agentTags: store.getAgentTags(),
+            reminders: store.reminders()
         )
         let index = model.rows.firstIndex(where: { $0.task.id == task.id })
         XCTAssertNotNil(index)
@@ -184,7 +186,8 @@ final class UIActionMutationsTests: XCTestCase {
             sortField: store.getSortField(),
             pinTags: store.getPinTags(),
             backlogTags: store.getBacklogTags(),
-            agentTags: store.getAgentTags()
+            agentTags: store.getAgentTags(),
+            reminders: store.reminders()
         )
         XCTAssertEqual(model.count, 2)
         XCTAssertTrue(model.rows.contains { $0.task.id == task.id })
@@ -223,5 +226,76 @@ final class UIActionMutationsTests: XCTestCase {
 
         XCTAssertTrue(store.delete(id: task.id))
         XCTAssertTrue(store.list().isEmpty)
+    }
+
+    // MARK: - Reminders (r toggles the panel; contents load fresh)
+
+    func testFreshBuildFromStorePopulatesRemindersAndStartsClosed() {
+        store.addReminder(text: "Buy groceries")
+        store.addReminder(text: "Call the dentist")
+        store.add(title: "Task", description: "")
+
+        // Mirrors the host's initialTaskUI — the same snapshot the host takes
+        // at entry. (initialTaskUI is private; the contract is exercised here.)
+        let model = TaskUI(
+            tasks: store.list(),
+            sortField: store.getSortField(),
+            pinTags: store.getPinTags(),
+            backlogTags: store.getBacklogTags(),
+            agentTags: store.getAgentTags(),
+            showBacklog: store.getShowBacklog(),
+            showCompleted: store.getShowCompleted(),
+            reminders: store.reminders()
+        )
+        XCTAssertEqual(model.reminders.count, 2)
+        XCTAssertEqual(model.reminders[0].text, "Buy groceries")
+        XCTAssertEqual(model.reminders[1].text, "Call the dentist")
+        XCTAssertFalse(model.showReminders, "the panel starts closed — in-memory only")
+    }
+
+    func testRemindersReloadFreshOnRefreshWhileKeepingPanelVisibility() {
+        store.addReminder(text: "Old reminder")
+        var model = TaskUI()
+        model.showReminders = true
+        model.refreshed(
+            tasks: store.list(),
+            sortField: store.getSortField(),
+            pinTags: store.getPinTags(),
+            backlogTags: store.getBacklogTags(),
+            agentTags: store.getAgentTags(),
+            reminders: store.reminders()
+        )
+        XCTAssertEqual(model.reminders.count, 1)
+        XCTAssertEqual(model.reminders[0].text, "Old reminder")
+        XCTAssertTrue(model.showReminders, "panel visibility survives the refresh")
+
+        // A new reminder added elsewhere must appear on the next reload.
+        store.addReminder(text: "New reminder")
+        model.refreshed(
+            tasks: store.list(),
+            sortField: store.getSortField(),
+            pinTags: store.getPinTags(),
+            backlogTags: store.getBacklogTags(),
+            agentTags: store.getAgentTags(),
+            reminders: store.reminders()
+        )
+        XCTAssertEqual(model.reminders.count, 2)
+        XCTAssertEqual(model.reminders[1].text, "New reminder")
+        XCTAssertTrue(model.showReminders)
+    }
+
+    func testSearchTextSurvivesRefresh() {
+        var model = TaskUI()
+        model.tasks = store.list()
+        model.searchText = "milk"
+        model.refreshed(
+            tasks: store.list(),
+            sortField: store.getSortField(),
+            pinTags: store.getPinTags(),
+            backlogTags: store.getBacklogTags(),
+            agentTags: store.getAgentTags(),
+            reminders: store.reminders()
+        )
+        XCTAssertEqual(model.searchText, "milk", "the search filter is in-memory — refresh must not drop it")
     }
 }

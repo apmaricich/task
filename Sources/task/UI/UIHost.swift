@@ -130,7 +130,8 @@ private func initialTaskUI(store: TaskStore) -> TaskUI {
         backlogTags: store.getBacklogTags(),
         agentTags: store.getAgentTags(),
         showBacklog: store.getShowBacklog(),
-        showCompleted: store.getShowCompleted()
+        showCompleted: store.getShowCompleted(),
+        reminders: store.reminders()
     )
 }
 
@@ -275,7 +276,8 @@ private func reloadFromStore(store: TaskStore, model: inout TaskUI) {
         sortField: store.getSortField(),
         pinTags: store.getPinTags(),
         backlogTags: store.getBacklogTags(),
-        agentTags: store.getAgentTags()
+        agentTags: store.getAgentTags(),
+        reminders: store.reminders()
     )
 }
 

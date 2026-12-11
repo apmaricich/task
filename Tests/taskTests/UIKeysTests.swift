@@ -605,3 +605,165 @@ private func makeTask(id: Int, createdDate: Double = 0) -> Task {
     let task = Task(id: id, title: "title-\(id)", description: "")
     return task
 }
+
+// MARK: - Slice 5 parser keys
+
+final class Slice5ParseUIKeyTests: XCTestCase {
+    func testSlashIsSearch() {
+        let (key, consumed) = parseUIKey([0x2F])
+        XCTAssertEqual(key, .search)
+        XCTAssertEqual(consumed, 1)
+    }
+
+    func testLowercaseRIsReminders() {
+        let (key, consumed) = parseUIKey([0x72])
+        XCTAssertEqual(key, .reminders)
+        XCTAssertEqual(consumed, 1)
+    }
+
+    func testCapitalBIsToggleBacklog() {
+        let (key, consumed) = parseUIKey([0x42])
+        XCTAssertEqual(key, .toggleBacklog)
+        XCTAssertEqual(consumed, 1)
+    }
+
+    func testCapitalCIsToggleCompleted() {
+        let (key, consumed) = parseUIKey([0x43])
+        XCTAssertEqual(key, .toggleCompleted)
+        XCTAssertEqual(consumed, 1)
+    }
+
+    func testLowercaseBIsStillOther() {
+        // 'b' is NOT bound in this slice — it keeps its .other meaning.
+        let (key, _) = parseUIKey([0x62])
+        XCTAssertEqual(key, .other)
+    }
+
+    func testLowercaseRDoesNotCollideWithReminders() {
+        // r is the reminders toggle; nothing else may use it.
+        let (key, _) = parseUIKey([0x72])
+        XCTAssertEqual(key, .reminders)
+    }
+}
+
+final class Slice5ReducerTests: XCTestCase {
+    private func model(selection: Int = 0, showHelp: Bool = false) -> TaskUI {
+        var state = TaskUI()
+        state.tasks = (1...5).map { makeTask(id: $0, createdDate: Double($0)) }
+        state.selection = selection
+        state.showHelp = showHelp
+        return state
+    }
+
+    // '/' opens the search prompt (input mode, purpose .search, inputText =
+    // current filter, help closed, selection frozen).
+    func testSearchOpensSearchPromptKeepingFilterAndSelection() {
+        var state = model(selection: 2, showHelp: true)
+        state.searchText = "abc"
+        state.inputText = "stale draft"
+        let (after, intent) = reduceUIKey(.search, state, count: 5)
+        XCTAssertEqual(after.mode, .input)
+        XCTAssertEqual(after.inputPurpose, .search)
+        XCTAssertEqual(after.inputText, "abc", "the prompt opens on the current filter text")
+        XCTAssertFalse(after.showHelp)
+        XCTAssertEqual(after.selection, 2, "selection frozen")
+        XCTAssertEqual(intent, .none)
+    }
+
+    func testSearchWithEmptyFilterOpensEmptyPrompt() {
+        let (after, _) = reduceUIKey(.search, model(selection: 1), count: 5)
+        XCTAssertEqual(after.mode, .input)
+        XCTAssertEqual(after.inputPurpose, .search)
+        XCTAssertEqual(after.inputText, "")
+    }
+
+    // 'r' toggles the reminders panel — in-memory, no intent.
+    func testRemindersTogglesPanel() {
+        let (first, intent1) = reduceUIKey(.reminders, model(), count: 5)
+        XCTAssertTrue(first.showReminders)
+        XCTAssertEqual(intent1, .none)
+        let (second, _) = reduceUIKey(.reminders, first, count: 5)
+        XCTAssertFalse(second.showReminders)
+    }
+
+    // 'B' and 'C' toggle in-memory visibility — no intent.
+    func testToggleBacklogFlipsAndStaysInMemory() {
+        var state = model()
+        state.showBacklog = false
+        let (after, intent) = reduceUIKey(.toggleBacklog, state, count: 5)
+        XCTAssertTrue(after.showBacklog)
+        XCTAssertEqual(intent, .none)
+        let (back, _) = reduceUIKey(.toggleBacklog, after, count: 5)
+        XCTAssertFalse(back.showBacklog)
+    }
+
+    func testToggleCompletedFlipsAndStaysInMemory() {
+        var state = model()
+        state.showCompleted = true
+        let (after, intent) = reduceUIKey(.toggleCompleted, state, count: 5)
+        XCTAssertFalse(after.showCompleted)
+        XCTAssertEqual(intent, .none)
+        let (back, _) = reduceUIKey(.toggleCompleted, after, count: 5)
+        XCTAssertTrue(back.showCompleted)
+    }
+
+    // Esc with the help overlay open closes help (and keeps the filter).
+    func testEscapeWithHelpClosesHelpKeepingFilter() {
+        var state = model(showHelp: true)
+        state.searchText = "abc"
+        let (after, intent) = reduceUIKey(.escape, state, count: 5)
+        XCTAssertFalse(after.showHelp)
+        XCTAssertEqual(after.searchText, "abc", "Esc closes help first — the filter survives")
+        XCTAssertEqual(intent, .none)
+    }
+
+    // Esc with an active filter (help closed) clears the filter.
+    func testEscapeWithActiveFilterClearsIt() {
+        var state = model(showHelp: false)
+        state.searchText = "abc"
+        let (after, intent) = reduceUIKey(.escape, state, count: 5)
+        XCTAssertFalse(after.showHelp)
+        XCTAssertEqual(after.searchText, "")
+        XCTAssertEqual(intent, .none)
+    }
+
+    // Esc with neither help nor filter → nothing happens.
+    func testEscapeWithNothingToCloseDoesNothing() {
+        var state = model(selection: 2, showHelp: false)
+        state.searchText = ""
+        let before = state
+        let (after, intent) = reduceUIKey(.escape, state, count: 5)
+        XCTAssertFalse(after.showHelp)
+        XCTAssertEqual(after.searchText, "")
+        XCTAssertEqual(after.selection, before.selection)
+        XCTAssertEqual(after.mode, .normal)
+        XCTAssertEqual(after.quit, false)
+        XCTAssertEqual(intent, .none)
+    }
+
+    // The new keys are ignored in confirm / field-picker modes (same rules as
+    // the existing ignored keys — no mutation, no mode change).
+    func testSearchAndVisibilityKeysAreIgnoredInConfirmMode() {
+        var state = model(selection: 1)
+        state.mode = .confirm
+        for key: UIKey in [.search, .reminders, .toggleBacklog, .toggleCompleted] {
+            let (after, intent) = reduceUIKey(key, state, count: 5)
+            XCTAssertEqual(after.mode, .confirm, "\(key) must not close confirm")
+            XCTAssertEqual(after.selection, 1)
+            XCTAssertEqual(intent, .none)
+        }
+    }
+
+    func testSearchAndVisibilityKeysAreIgnoredInFieldPickerMode() {
+        var state = model(selection: 1)
+        state.mode = .fieldPicker
+        state.fieldPickerIndex = 1
+        for key: UIKey in [.search, .reminders, .toggleBacklog, .toggleCompleted] {
+            let (after, intent) = reduceUIKey(key, state, count: 5)
+            XCTAssertEqual(after.mode, .fieldPicker, "\(key) must not close the picker")
+            XCTAssertEqual(after.fieldPickerIndex, 1)
+            XCTAssertEqual(after.selection, 1)
+            XCTAssertEqual(intent, .none)
+        }
+    }
+}

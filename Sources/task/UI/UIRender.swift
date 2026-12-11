@@ -60,21 +60,36 @@ func uiHeaderCounts(uncompleted: Int, completed: Int, pinCount: Int, hiddenBackl
 }
 
 /// Builds the top header line: "task ui" at the left, counts at the right.
-func uiHeaderLine(headerCounts: ListHeaderCounts, pinCount: Int, width: Int) -> String {
+/// When a search filter is active, a dim `filter: <query>` suffix is appended
+/// after the counts (the whole right-aligned block) — truncated, never split
+/// at an ANSI escape. Empty query → no suffix (byte-identical to the
+/// no-search behavior).
+func uiHeaderLine(headerCounts: ListHeaderCounts, pinCount: Int, width: Int, searchText: String = "") -> String {
     let title = "task ui"
-    let counts = uiHeaderCounts(
+    var counts = uiHeaderCounts(
         uncompleted: headerCounts.uncompleted,
         completed: headerCounts.completed,
         pinCount: pinCount,
         hiddenBacklog: headerCounts.hiddenBacklog
     )
+    if !searchText.isEmpty {
+        counts += "  \(taskUIDim)filter: \(searchText)\(taskUIReset)"
+    }
     let gap = max(1, width - visibleWidth(title) - visibleWidth(counts))
     return truncateLine(title + String(repeating: " ", count: gap) + counts, width: width)
 }
 
+/// The honest normal-mode key hints: every key that actually does something,
+/// in a fixed order. The whole string is truncated at the call site (the
+/// hints are dimmed) — nothing in it is hidden or faked.
+func uiNormalModeHints() -> String {
+    "j/k move   Enter edit   Space done   p pin   a add   d delete   / search   r reminders   B/C visibility   ? help   q quit"
+}
+
 /// The status bar at the bottom — hints for the current mode: the honest
-/// hints for this slice (move / done / pin / delete / help / quit) in normal
-/// mode, or the confirm prompt in confirm mode.
+/// hints for this slice (move / edit / done / pin / add / delete / search /
+/// reminders / B/C visibility / help / quit) in normal mode, or the confirm
+/// prompt in confirm mode.
 func uiStatusBarLine(model: TaskUI, width: Int) -> String {
     // A transient error line (e.g. a failed edit) replaces the status bar
     // hints, in normal mode and in confirm mode alike — red, truncated.
@@ -90,7 +105,7 @@ func uiStatusBarLine(model: TaskUI, width: Int) -> String {
     }
     let hints = model.showHelp
         ? "Esc/? close   q quit"
-        : "j/k move   Enter edit   Space done   p pin   a add   d delete   ? help   q quit"
+        : uiNormalModeHints()
     return truncateLine("\(taskUIDim)\(hints)\(taskUIReset)", width: width)
 }
 
@@ -110,13 +125,26 @@ func uiFieldPickerLine(model: TaskUI, width: Int) -> String {
 }
 
 /// The input line drawn in the last row of the frame when the model is in
-/// input mode: "Title: " + the typed text + a dim cursor block + a dim,
-/// left-aligned hints suffix. Truncates to `width` (never splitting an ANSI
-/// escape). When the input text normalizes to empty, a red "(title required)"
-/// hint replaces the empty prompt — honest feedback, no extra state.
+/// input mode. Add purpose: "Title: " + the typed text + a dim cursor block
+/// + a dim hints suffix (red "(title required)" when the text normalizes to
+/// empty — honest feedback). Search purpose: "Search: " + the typed text +
+/// the same cursor block + "Enter done   Esc clear" hints (an empty query is
+/// valid — it means "no filter", so no required-hint). Truncates to `width`
+/// (never splitting an ANSI escape).
 func uiInputLine(model: TaskUI, width: Int) -> String {
-    let hints = "\(taskUIDim)Enter save   Esc cancel\(taskUIReset)"
     let cursor = "\(taskUIDim)\u{258f}\(taskUIReset)"
+
+    // Search purpose: the prompt reads "Search:" with the "Enter done / Esc
+    // clear" hints — the live filter is already applied by the model. No
+    // "(title required)" hint here: an empty query is a fully valid state
+    // (it just means "no filter").
+    if model.inputPurpose == .search {
+        let hints = "\(taskUIDim)Enter done   Esc clear\(taskUIReset)"
+        let line = "Search: \(model.inputText)\(cursor)  \(hints)"
+        return truncateLine(line, width: width)
+    }
+
+    let hints = "\(taskUIDim)Enter save   Esc cancel\(taskUIReset)"
     let normalized = trimAndNormalizeFieldValue(model.inputText, forField: .title)
     let line: String
     if normalized.isEmpty {
@@ -232,25 +260,72 @@ func uiDetailBlock(model: TaskUI, width: Int) -> [String] {
     return uiDetailLines(task: task, agentTags: model.agentTags, width: width)
 }
 
+// MARK: - Reminders panel (slice 5)
+
+/// The reminders panel: dim "  Reminders" header, then at most 4 reminder
+/// lines (`#<id>  <text>`, truncated via truncateLine — never splitting an
+/// ANSI escape), or one dim "(no reminders yet)" line. Each line is padded to
+/// full width. The panel draws between the body rows and the status bar and
+/// survives the help overlay (the overlay replaces only the body rows).
+/// Empty array when showReminders is off.
+func uiRemindersPanelLines(model: TaskUI, width: Int) -> [String] {
+    guard model.showReminders else { return [] }
+    var lines = ["\(taskUIDim)  Reminders\(taskUIReset)"]
+    if model.reminders.isEmpty {
+        lines.append("\(taskUIDim)  (no reminders yet)\(taskUIReset)")
+    } else {
+        for reminder in model.reminders.prefix(4) {
+            lines.append(truncateLine("  #\(reminder.id)  \(reminder.text)", width: width))
+        }
+    }
+    return lines.map { padRight($0, width: width) }
+}
+
+/// Number of rows the reminders strip occupies (header + up to 4 reminder
+/// lines, or one empty-state line). 0 when showReminders is off. The single
+/// source of truth for the frame's row budget — renderTaskFrame and
+/// uiListViewportRows both use it, so the panel height can never disagree
+/// with the drawn lines.
+func uiRemindersPanelHeight(model: TaskUI) -> Int {
+    guard model.showReminders else { return 0 }
+    return 1 + max(1, min(model.reminders.count, 4))
+}
+
+/// The panel height after the frame-level cap: the panel may never eat the
+/// header + separator + status bar rows (and, in the narrow layout, never
+/// leaves the list less than one row). Both the viewport math and the frame
+/// renderer use this, so they stay in agreement.
+private func uiPanelHeight(model: TaskUI, height: Int, leaveListRow: Bool) -> Int {
+    guard model.showReminders else { return 0 }
+    let full = uiRemindersPanelHeight(model: model)
+    let cap = leaveListRow ? max(0, height - 4) : max(0, height - 3)
+    return min(full, cap)
+}
+
 /// The number of list rows drawn: the pane body height in the wide layout,
 /// or the body height minus the inline detail block (leaving at least one
 /// list row) in the narrow layout. Both the host (scroll-window clamping)
-/// and the renderer call this, so they can never disagree.
+/// and the renderer call this, so they can never disagree. The reminders
+/// panel's rows are subtracted from the body height in both layouts.
 func uiListViewportRows(model: TaskUI, width: Int, height: Int) -> Int {
     guard height >= 3, width >= 4 else { return max(0, height - 3) }
+    let panelHeight = uiPanelHeight(model: model, height: height, leaveListRow: !isWideLayout(width: width))
     if isWideLayout(width: width) {
-        return max(0, height - 3)
+        return max(0, height - 3 - panelHeight)
     }
     let detail = uiDetailBlock(model: model, width: width)
-    let budget = max(0, height - 3 - 1) // leave at least one list row
+    let budget = max(0, height - 3 - panelHeight - 1) // leave at least one list row
     let detailCount = min(detail.count, budget)
-    return max(1, height - 3 - detailCount)
+    return max(1, height - 3 - panelHeight - detailCount)
 }
 
-/// A bordered box drawn on top of the frame in the middle rows.
-func uiHelpOverlayLines(width: Int) -> [String] {
-    let contents = [
-        "Key help (slice 4)",
+/// A bordered box drawn on top of the frame's BODY rows. It is drawn over the
+/// list + the detail block only — the header, divider, the reminders panel
+/// and the status bar stay visible around it. When `searchActive` is true an
+/// extra honest row shows the Esc shortcut that is currently useful.
+func uiHelpOverlayLines(width: Int, searchActive: Bool = false) -> [String] {
+    var contents = [
+        "Key help (slice 5)",
         "j/k, arrows   move selection",
         "g / G         first / last row",
         "Enter / e     edit the selected task",
@@ -258,14 +333,24 @@ func uiHelpOverlayLines(width: Int) -> [String] {
         "p             pin / unpin",
         "a             add: inline title prompt",
         "d             delete (inline confirm)",
+        "/             search: title/description/tags",
+        "r             toggle reminders panel",
+        "B / C         backlog / completed visibility",
         "?             toggle this help",
         "Esc           close this help",
-        "q             quit",
+        "q             quit"
+    ]
+    if searchActive {
+        // Esc clears the active filter — shown only while a filter is live.
+        let insertIndex = contents.firstIndex(of: "q             quit") ?? contents.count
+        contents.insert("Esc           clear the active search filter", at: insertIndex)
+    }
+    contents += [
         "",
+        "Search / reminders / Esc-clear are live",
         "Edit flow is live (Enter / e → field",
         "picker → temp file + $VISUAL).",
-        "Later: search / reminders (5),",
-        "polish (6)"
+        "Remaining: polish (6)"
     ]
     let innerWidth = contents.map { visibleWidth($0) }.max() ?? 0
     let boxWidth = min(max(innerWidth + 4, 16), max(width, 1))
@@ -293,8 +378,9 @@ private func uiListLines(model: TaskUI, width: Int, viewportRows: Int) -> [Strin
 }
 
 /// The body rows of the frame: the list column plus the detail pane, either
-/// side-by-side (wide) or stacked (narrow).
-private func renderBodyLines(model: TaskUI, width: Int, height: Int, viewportRows: Int) -> [String] {
+/// side-by-side (wide) or stacked (narrow). The narrow layout subtracts the
+/// reminders panel's rows from the body, leaving ≥1 list row.
+private func renderBodyLines(model: TaskUI, width: Int, height: Int, viewportRows: Int, panelHeight: Int) -> [String] {
     if isWideLayout(width: width) {
         let listWidth = uiListColumnWidth(totalWidth: width)
         let detailWidth = width - listWidth - uiGutterWidth
@@ -310,7 +396,7 @@ private func renderBodyLines(model: TaskUI, width: Int, height: Int, viewportRow
     }
 
     let detailAll = uiDetailBlock(model: model, width: width)
-    let budget = max(0, height - 3 - 1) // at least one list row
+    let budget = max(0, height - 3 - panelHeight - 1) // at least one list row
     let detailLines = Array(detailAll.prefix(budget))
     let list = uiListLines(model: model, width: width, viewportRows: viewportRows)
     var lines: [String] = []
@@ -337,37 +423,50 @@ func uiStatusLine(model: TaskUI, width: Int) -> String {
 
 /// Builds the full-screen frame: header, divider, the selected window of rows
 /// with the detail pane (right column in wide layout, block below the list in
-/// narrow), and a status bar — exactly `height` lines. When the help overlay
-/// is open, the middle rows are replaced with a key-help box.
+/// narrow), then the reminders panel (a full-width strip), then the status
+/// bar — exactly `height` lines. When the help overlay is open, ONLY the body
+/// rows are replaced with the key-help box: the header, divider, reminders
+/// panel and status bar all survive the overlay.
 func renderTaskFrame(model: TaskUI, headerCounts: ListHeaderCounts, pinCount: Int, width: Int, height: Int) -> String {
     if height < 3 || width < 4 {
-        // Degenerate tiny pane — header + status bar only.
+        // Degenerate tiny pane — header + status bar only (panel ignored —
+        // the chrome does not fit).
         let status = uiStatusLine(model: model, width: width)
         return "\(truncateLine("task ui", width: width))\r\n\(status)"
     }
 
-    let header = uiHeaderLine(headerCounts: headerCounts, pinCount: pinCount, width: width)
+    let header = uiHeaderLine(headerCounts: headerCounts, pinCount: pinCount, width: width, searchText: model.searchText)
     let separator = truncateLine(String(repeating: "-", count: width), width: width)
     let status = uiStatusLine(model: model, width: width)
+    let panelHeight = uiPanelHeight(model: model, height: height, leaveListRow: !isWideLayout(width: width))
+    let bodyBudget = max(0, height - 3 - panelHeight)
     let viewportRows = uiListViewportRows(model: model, width: width, height: height)
-    let body = renderBodyLines(model: model, width: width, height: height, viewportRows: viewportRows)
+    var body = renderBodyLines(model: model, width: width, height: height, viewportRows: viewportRows, panelHeight: panelHeight)
+    if body.count > bodyBudget {
+        body = Array(body.prefix(bodyBudget))
+    }
+    while body.count < bodyBudget {
+        body.append("")
+    }
 
-    var final = [header, separator] + body
+    let panel = model.showReminders
+        ? Array(uiRemindersPanelLines(model: model, width: width).prefix(panelHeight))
+        : []
+
+    var final = [header, separator] + body + panel
     final.append(status)
 
-    // Pad or truncate to exactly `height` lines; the overlay replaces middle rows.
-    while final.count < height {
-        final.append("")
-    }
-    if final.count > height {
-        final = Array(final.prefix(height))
-    }
+    // The overlay replaces ONLY the body region (rows 2 .. 2 + bodyBudget —
+    // the header, divider, panel and status bar stay).
     if model.showHelp {
-        let overlay = uiHelpOverlayLines(width: width)
-        let start = max(1, (height - overlay.count) / 2)
+        let overlay = uiHelpOverlayLines(width: width, searchActive: !model.searchText.isEmpty)
+        let bodyStart = 2
+        let bodyEnd = 2 + bodyBudget
+        let bodyRegion = max(0, bodyEnd - bodyStart)
+        let start = bodyStart + max(0, (bodyRegion - overlay.count) / 2)
         for (lineIndex, line) in overlay.enumerated() {
             let row = start + lineIndex
-            if row >= 2 && row < height {
+            if row >= bodyStart && row < bodyEnd {
                 final[row] = truncateLine(line, width: width)
             }
         }

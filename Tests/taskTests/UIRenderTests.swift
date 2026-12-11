@@ -182,11 +182,21 @@ final class UILayoutRenderTests: XCTestCase {
 
 final class UIStatusBarTests: XCTestCase {
     func testNormalHintsMentionSlice2Keys() {
-        let bar = uiStatusBarLine(model: model(), width: 100)
+        // The hints string is ~121 cols — at a 100-col pane it truncates
+        // (honest — the help overlay is the full table), so this test uses a
+        // width where the whole list shows.
+        let bar = uiStatusBarLine(model: model(), width: 140)
         XCTAssertTrue(bar.contains("Space done"))
         XCTAssertTrue(bar.contains("p pin"))
         XCTAssertTrue(bar.contains("d delete"))
         XCTAssertTrue(bar.contains("q quit"))
+    }
+
+    func testNormalHintsMentionSearchRemindersAndVisibility() {
+        let bar = uiStatusBarLine(model: model(), width: 140)
+        XCTAssertTrue(bar.contains("/ search"))
+        XCTAssertTrue(bar.contains("r reminders"))
+        XCTAssertTrue(bar.contains("B/C visibility"))
     }
 
     func testNormalHintsMentionAdd() {
@@ -499,5 +509,288 @@ final class UITransientMessageTests: XCTestCase {
         XCTAssertEqual(lines.count, 12)
         XCTAssertTrue(rendered.contains("Key help"))
         XCTAssertTrue(lines[0].contains("task ui"))
+    }
+}
+
+// MARK: - Slice 5: search header + input line
+
+final class UIHeaderSuffixTests: XCTestCase {
+    private func headerCounts() -> ListHeaderCounts {
+        ListHeaderCounts(uncompleted: 3, completed: 1, hiddenBacklog: 0)
+    }
+
+    func testEmptyQueryHasNoFilterSuffix() {
+        let line = uiHeaderLine(headerCounts: headerCounts(), pinCount: 0, width: 100)
+        XCTAssertFalse(line.contains("filter:"))
+        XCTAssertTrue(line.contains("Tasks:"))
+    }
+
+    func testActiveQueryAppendsDimSuffixAfterCounts() {
+        let line = uiHeaderLine(headerCounts: headerCounts(), pinCount: 0, width: 100, searchText: "bug")
+        XCTAssertTrue(line.contains("filter: bug"), "expected the filter suffix: \(line)")
+        XCTAssertTrue(line.contains("Tasks:"), "counts still render: \(line)")
+        // Dim color wrapping the suffix.
+        XCTAssertTrue(line.contains("\u{1b}[2mfilter:"), "suffix must be dimmed: \(line)")
+    }
+
+    func testSuffixIsTruncatedNeverSplitAtEscape() {
+        let line = uiHeaderLine(headerCounts: headerCounts(), pinCount: 0, width: 40, searchText: String(repeating: "x", count: 60))
+        XCTAssertLessThanOrEqual(visibleWidth(line), 40)
+    }
+}
+
+final class UISearchInputLineTests: XCTestCase {
+    private func searchState(inputText: String = "") -> TaskUI {
+        var state = model(tasks: [detailTask()], selection: 0)
+        state.mode = .input
+        state.inputPurpose = .search
+        state.inputText = inputText
+        return state
+    }
+
+    func testLineRendersSearchPromptNotTitle() {
+        let line = uiInputLine(model: searchState(inputText: "ship"), width: 80)
+        XCTAssertTrue(line.contains("Search: "), "expected the Search prompt: \(line)")
+        XCTAssertFalse(line.contains("Title: "))
+        XCTAssertTrue(line.contains("ship"))
+    }
+
+    func testLineShowsSearchHints() {
+        let line = uiInputLine(model: searchState(inputText: "x"), width: 80)
+        XCTAssertTrue(line.contains("Enter done"))
+        XCTAssertTrue(line.contains("Esc clear"))
+        XCTAssertFalse(line.contains("Enter save"), "search mode uses its own hints")
+    }
+
+    func testEmptySearchQueryShowsHintsNotRequiredHint() {
+        let line = uiInputLine(model: searchState(inputText: ""), width: 80)
+        XCTAssertTrue(line.contains("Search: "))
+        XCTAssertFalse(line.contains("(title required)"), "the add-purpose hint never shows in search mode")
+        XCTAssertTrue(line.contains("Enter done"))
+    }
+
+    func testLineTruncatesToWidth() {
+        let line = uiInputLine(model: searchState(inputText: String(repeating: "x", count: 200)), width: 40)
+        XCTAssertLessThanOrEqual(visibleWidth(line), 40)
+    }
+}
+
+// MARK: - Slice 5: reminders panel
+
+final class UIRemindersPanelTests: XCTestCase {
+    private func reminder(id: Int, text: String) -> Reminder {
+        Reminder(id: id, text: text)
+    }
+
+    private func panelModel(reminders: [Reminder], showReminders: Bool = true) -> TaskUI {
+        var state = TaskUI()
+        state.reminders = reminders
+        state.showReminders = showReminders
+        return state
+    }
+
+    func testPanelHiddenWhenOff() {
+        let lines = uiRemindersPanelLines(model: panelModel(reminders: [reminder(id: 1, text: "a")], showReminders: false), width: 60)
+        XCTAssertTrue(lines.isEmpty, "hidden panel draws no lines")
+    }
+
+    func testPanelShowsDimHeaderAndReminders() {
+        let lines = uiRemindersPanelLines(model: panelModel(reminders: [reminder(id: 1, text: "buy groceries")]), width: 60)
+        XCTAssertEqual(lines.count, 2)
+        XCTAssertTrue(lines[0].contains("Reminders"))
+        XCTAssertTrue(lines[1].contains("#1"))
+        XCTAssertTrue(lines[1].contains("buy groceries"))
+    }
+
+    func testPanelCapsAtFourReminders() {
+        let reminders = (1...6).map { reminder(id: $0, text: "r\($0)") }
+        let lines = uiRemindersPanelLines(model: panelModel(reminders: reminders), width: 60)
+        // 1 header + 4 reminders (the cap) — never more.
+        XCTAssertEqual(lines.count, 5)
+        XCTAssertFalse(lines.joined(separator: " ").contains("#6"))
+    }
+
+    func testPanelEmptyStateShowsDimLine() {
+        let lines = uiRemindersPanelLines(model: panelModel(reminders: []), width: 60)
+        XCTAssertEqual(lines.count, 2)
+        XCTAssertTrue(lines[1].contains("(no reminders yet)"))
+    }
+
+    func testPanelLinesTruncateToWidthWithoutSplittingAnsi() {
+        let long = String(repeating: "x", count: 200)
+        let lines = uiRemindersPanelLines(model: panelModel(reminders: [reminder(id: 1, text: long)]), width: 30)
+        for line in lines {
+            XCTAssertLessThanOrEqual(visibleWidth(line), 30)
+        }
+        // Never a dangling ESC at the boundary.
+        for line in lines {
+            XCTAssertFalse(line.hasSuffix("\u{1b}"), "dangling ESC: \(line)")
+        }
+    }
+
+    func testPanelLinesAreFullWidth() {
+        let lines = uiRemindersPanelLines(model: panelModel(reminders: [reminder(id: 1, text: "short")]), width: 50)
+        for line in lines {
+            XCTAssertEqual(visibleWidth(line), 50, "every panel line fills the width: \(line)")
+        }
+    }
+
+    func testPanelHeightMatchesLineCount() {
+        let withTwo = panelModel(reminders: [reminder(id: 1, text: "a"), reminder(id: 2, text: "b")])
+        XCTAssertEqual(uiRemindersPanelHeight(model: withTwo), 3)
+        XCTAssertEqual(uiRemindersPanelHeight(model: panelModel(reminders: [])), 2)
+        XCTAssertEqual(uiRemindersPanelHeight(model: panelModel(reminders: [reminder(id: 1, text: "a")], showReminders: false)), 0)
+    }
+}
+
+// MARK: - Slice 5: frames with the panel + overlay
+
+final class UIPanelFrameTests: XCTestCase {
+    private func panelModel(width: Int = 100, height: Int = 16, narrow: Bool = false, showHelp: Bool = false, reminders: [Reminder]? = nil) -> TaskUI {
+        var state = model(tasks: [detailTask(id: 1), detailTask(id: 2, title: "Second")], selection: 0)
+        state.reminders = reminders ?? [Reminder(id: 1, text: "buy milk"), Reminder(id: 2, text: "call Mom")]
+        state.showReminders = true
+        state.showHelp = showHelp
+        return state
+    }
+
+    private func frameWithReminders(_ state: TaskUI, width: Int = 100, height: Int = 16) -> String {
+        renderTaskFrame(
+            model: state,
+            headerCounts: ListHeaderCounts(uncompleted: state.count, completed: 0, hiddenBacklog: 0),
+            pinCount: 0,
+            width: width,
+            height: height
+        )
+    }
+
+    func testWideFrameWithPanelKeepsExactHeight() {
+        let state = panelModel(width: 120, height: 20)
+        let rendered = frameWithReminders(state, width: 120, height: 20)
+        let lines = rendered.components(separatedBy: "\r\n")
+        XCTAssertEqual(lines.count, 20)
+        // The panel sits between the body and the status bar.
+        XCTAssertTrue(lines.contains { $0.contains("Reminders") && visibleWidth($0) == 120 })
+        XCTAssertEqual(lines.last?.contains("Enter edit"), true, "status bar is the last row")
+    }
+
+    func testNarrowFrameWithPanelKeepsExactHeight() {
+        let state = panelModel(width: 80, height: 16)
+        let rendered = frameWithReminders(state, width: 80, height: 16)
+        let lines = rendered.components(separatedBy: "\r\n")
+        XCTAssertEqual(lines.count, 16)
+        XCTAssertTrue(lines.contains { $0.contains("Reminders") })
+    }
+
+    func testPanelShrinksTheListBudget() {
+        // Same pane: with the panel on, fewer list rows fit than off.
+        var withoutPanel = panelModel(width: 120, height: 20)
+        withoutPanel.showReminders = false
+        let withoutRows = uiListViewportRows(model: withoutPanel, width: 120, height: 20)
+
+        let withPanel = panelModel(width: 120, height: 20)
+        let withRows = uiListViewportRows(model: withPanel, width: 120, height: 20)
+        // Header + 2 reminders = 3 rows; the list budget drops by that much.
+        XCTAssertEqual(withoutRows - withRows, 3)
+    }
+
+    func testHelpOverlayReplacesBodyOnlyPanelSurvives() {
+        let state = panelModel(width: 120, height: 24, showHelp: true)
+        let rendered = frameWithReminders(state, width: 120, height: 24)
+        let lines = rendered.components(separatedBy: "\r\n")
+
+        // The panel must survive the overlay — it sits BELOW the body region.
+        let panelIndex = lines.firstIndex { $0.contains("Reminders") }
+        XCTAssertNotNil(panelIndex, "panel must survive the overlay: \(lines)")
+        let panelRow = panelIndex!
+        // The panel is the second-to-last block, status is last (panel =
+        // header + 2 reminders = 3 rows).
+        XCTAssertEqual(panelRow, lines.count - 1 - 3)
+        // The status bar is still the last row.
+        XCTAssertTrue(lines.last!.contains("Esc/? close"))
+        // The header survives the overlay.
+        XCTAssertTrue(lines[0].contains("task ui"))
+        // Overlay content appears only in the body region (row 2 .. panelRow-1).
+        let stray = lines.enumerated().filter { $0.element.contains("Key help") }
+        XCTAssertFalse(stray.isEmpty)
+        for (rowIndex, _) in stray {
+            XCTAssertLessThan(rowIndex, panelRow, "overlay row drawn over the panel:\(rowIndex)")
+        }
+    }
+
+    func testInputModeFrameWithPanelRendersHeaderSuffixPanelAndSearchLine() {
+        // The frame composes: search header suffix + reminders panel + the
+        // search input line as the status bar — all at once, exact height.
+        var state = panelModel(width: 100, height: 16)
+        state.mode = .input
+        state.inputPurpose = .search
+        state.inputText = "bug"
+        state.searchText = "bug"
+        let rendered = frameWithReminders(state, width: 100, height: 16)
+        let lines = rendered.components(separatedBy: "\r\n")
+        XCTAssertEqual(lines.count, 16)
+        XCTAssertTrue(lines[0].contains("filter: bug"), "header shows the filter suffix: \(lines[0])")
+        XCTAssertTrue(lines.contains { $0.contains("Reminders") }, "panel survives input mode")
+        XCTAssertTrue(lines.last!.contains("Search: "), "input line is the status bar: \(lines.last!)")
+        XCTAssertTrue(lines.last!.contains("Enter done"))
+    }
+
+    func testNarrowOverlayKeepsPanelAndStatus() {
+        let state = panelModel(width: 80, height: 14, narrow: true, showHelp: true)
+        let rendered = frameWithReminders(state, width: 80, height: 14)
+        let lines = rendered.components(separatedBy: "\r\n")
+        XCTAssertEqual(lines.count, 14)
+        XCTAssertTrue(lines.contains { $0.contains("Reminders") })
+        XCTAssertTrue(lines.last!.contains("Esc/? close"))
+    }
+
+    func testFrameExactHeightWhenRemindersFitsNothing() {
+        // Tiny pane: the panel fills the frame — it must not corrupt the count.
+        let state = panelModel(width: 80, height: 7)
+        let rendered = frameWithReminders(state, width: 80, height: 7)
+        XCTAssertEqual(rendered.components(separatedBy: "\r\n").count, 7)
+    }
+}
+
+// MARK: - Slice 5: status bar hints with B/C
+
+final class UIStatusHintsVisibilityTests: XCTestCase {
+    func testStatusBarHintsContainSearchAndRemindersKeys() {
+        let bar = uiStatusBarLine(model: model(), width: 140)
+        XCTAssertTrue(bar.contains("/ search"))
+        XCTAssertTrue(bar.contains("r reminders"))
+        XCTAssertTrue(bar.contains("B/C visibility"))
+    }
+
+    func testStatusBarTruncatesToWidth() {
+        let bar = uiStatusBarLine(model: model(), width: 40)
+        XCTAssertLessThanOrEqual(visibleWidth(bar), 40)
+    }
+}
+
+// MARK: - Slice 5: help overlay
+
+final class UIHelpOverlaySearchTests: XCTestCase {
+    func testOverlayShowsFullKeyTable() {
+        let lines = uiHelpOverlayLines(width: 80)
+        let joined = lines.joined(separator: "\n")
+        // Slice 5 keys.
+        XCTAssertTrue(joined.contains("search"))
+        XCTAssertTrue(joined.contains("reminders"))
+        XCTAssertTrue(joined.contains("B / C"))
+        // Slice 4 keys survive.
+        XCTAssertTrue(joined.contains("Enter / e"))
+        XCTAssertTrue(joined.contains("delete"))
+        // Honest slice status — search/reminders are live, not "later".
+        XCTAssertTrue(joined.contains("live"))
+        XCTAssertFalse(joined.contains("Later: search"))
+    }
+
+    func testOverlayShowsEscClearFilterOnlyWhenActive() {
+        let inactive = uiHelpOverlayLines(width: 80, searchActive: false).joined(separator: "\n")
+        XCTAssertFalse(inactive.contains("clear the active search filter"))
+
+        let active = uiHelpOverlayLines(width: 80, searchActive: true).joined(separator: "\n")
+        XCTAssertTrue(active.contains("clear the active search filter"))
     }
 }

@@ -13,6 +13,16 @@ enum UIMode: Int, Equatable {
     case fieldPicker = 3
 }
 
+/// The purpose of the inline single-line input mode. The input reducer is
+/// purpose-aware: the add prompt enters a one-shot title; the search prompt
+/// drives the live search filter (searchText stays in sync as you type).
+enum InputPurpose: Equatable {
+    /// Slice 3 — the add prompt: Enter normalizes and emits .addTask.
+    case add
+    /// Slice 5 — the search filter: every keystroke re-filters the list live.
+    case search
+}
+
 /// A single display row: a task plus the section it belongs to (pinned rows
 /// always come first, matching the CLI's pin/section split).
 struct UIRow {
@@ -27,6 +37,21 @@ struct UIRow {
 /// completed hidden unless showCompleted).
 func visibleTasksFor(_ tasks: [Task], backlogTags: [String], showBacklog: Bool, showCompleted: Bool) -> [Task] {
     filterListTasks(tasks: tasks, backlogTags: backlogTags, showBacklog: showBacklog, showCompleted: showCompleted)
+}
+
+/// Pure search match: a task matches when (case-insensitive) its title, its
+/// description, OR any of its tags contains the trimmed query. Tags are
+/// matched as stored — including the "#" prefix — so both "work" and "#work"
+/// match a tag stored as "#working". An empty (or whitespace-only) query
+/// matches everything ("no filter"), which keeps the no-filter behavior byte-
+/// identical to before the search existed.
+func matchesSearch(_ task: Task, query: String) -> Bool {
+    let trimmed = query.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+    guard !trimmed.isEmpty else { return true }
+    if task.title.lowercased().contains(trimmed) { return true }
+    if task.description.lowercased().contains(trimmed) { return true }
+    if task.tags.contains(where: { $0.lowercased().contains(trimmed) }) { return true }
+    return false
 }
 
 /// Mirrors TaskStore's sortTasks (private in TaskStore.swift, same target).
@@ -100,8 +125,19 @@ struct TaskUI {
     var showBacklog: Bool = false
     var showCompleted: Bool = true
 
-    // Search filter — unused in slice 1; kept for slice 5.
+    // Search filter — in-memory; the host re-filters on every keystroke
+    // (live filter) and on refresh. Cleared explicitly by Esc / cancel.
     var searchText: String = ""
+
+    // Which inline prompt the host routes through the input parser. The
+    // reducer sets this when entering input mode (.add or .search); never
+    // drifted by the store.
+    var inputPurpose: InputPurpose = .add
+
+    // Reminders panel — the store's reminder list, reloaded per refresh.
+    // The panel's visibility is in-memory (not read from the store).
+    var reminders: [Reminder] = []
+    var showReminders: Bool = false
 
     // Input line text — in-memory only; reset when leaving input mode.
     var inputText: String = ""
@@ -121,12 +157,14 @@ struct TaskUI {
     var quit: Bool = false
     var mode: UIMode = .normal
 
-    /// Tasks after visibility filtering and sorting — the full ordered list.
+    /// Tasks after visibility filtering, the search filter and sorting —
+    /// the full ordered list. The search filter is applied before sorting so
+    /// the sort + pin split always act on the already-filtered set; an empty
+    /// query is a no-op (byte-identical to the no-search behavior).
     var visibleTasks: [Task] {
-        sortUITasks(
-            visibleTasksFor(tasks, backlogTags: backlogTags, showBacklog: showBacklog, showCompleted: showCompleted),
-            by: sortField
-        )
+        let visibilityFiltered = visibleTasksFor(tasks, backlogTags: backlogTags, showBacklog: showBacklog, showCompleted: showCompleted)
+        let searched = visibilityFiltered.filter { matchesSearch($0, query: searchText) }
+        return sortUITasks(searched, by: sortField)
     }
 
     /// Flattened, pinned-first row list. Selection indexes into this.
@@ -175,18 +213,26 @@ struct TaskUI {
         return Array(all[start..<end])
     }
 
-    /// Swaps in fresh data from the store (tasks + config snapshot), keeping
-    /// all in-memory state — visibility overrides, search text, input text,
-    /// fieldPickerIndex + transientMessage (the edit flow's transient state),
-    /// selection/scroll, overlay, quit, mode — and re-clamping the selection
-    /// against the new row count. Pass the fresh agentTags from the store —
-    /// there is no in-memory agentTags override.
-    mutating func refreshed(tasks: [Task], sortField: String, pinTags: [String], backlogTags: [String], agentTags: [String]) {
+    // The store snapshot is one responsibility; 6 parameters is the specified
+    // contract (reminders joins the config snapshot).
+    // swiftlint:disable function_parameter_count
+    /// Swaps in fresh data from the store (tasks + config snapshot + reminders),
+    /// keeping all in-memory state — visibility overrides (showBacklog /
+    /// showCompleted), the search filter, the reminders panel VISIBILITY
+    /// (showReminders), input text, fieldPickerIndex + transientMessage (the
+    /// edit flow's transient state), selection/scroll, overlay, quit, mode —
+    /// and re-clamping the selection against the new row count. The reminder
+    /// payload always comes fresh from the store; only the panel's visibility
+    /// is in-memory. Pass the fresh agentTags and reminders from the store —
+    /// there is no in-memory agentTags/reminders override.
+    mutating func refreshed(tasks: [Task], sortField: String, pinTags: [String], backlogTags: [String], agentTags: [String], reminders: [Reminder]) {
         self.tasks = tasks
         self.sortField = sortField
         self.pinTags = pinTags
         self.backlogTags = backlogTags
         self.agentTags = agentTags
+        self.reminders = reminders
         clampSelection()
     }
+    // swiftlint:enable function_parameter_count
 }

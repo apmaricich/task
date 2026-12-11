@@ -127,7 +127,8 @@ final class TaskUITests: XCTestCase {
             sortField: "completed",
             pinTags: [],
             backlogTags: [],
-            agentTags: []
+            agentTags: [],
+            reminders: []
         )
 
         XCTAssertEqual(state.count, 2)
@@ -196,7 +197,8 @@ final class TaskUITests: XCTestCase {
             sortField: "completed",
             pinTags: [],
             backlogTags: [],
-            agentTags: []
+            agentTags: [],
+            reminders: []
         )
 
         XCTAssertEqual(state.selection, 3)
@@ -215,7 +217,8 @@ final class TaskUITests: XCTestCase {
             sortField: "completed",
             pinTags: [],
             backlogTags: [],
-            agentTags: []
+            agentTags: [],
+            reminders: []
         )
 
         XCTAssertEqual(state.inputText, "draft title")
@@ -238,5 +241,185 @@ final class TaskUITests: XCTestCase {
         XCTAssertEqual(rows[0].pinned, true)
         XCTAssertEqual(rows[1].pinned, false)
         XCTAssertEqual(rows[2].pinned, false)
+    }
+}
+
+// MARK: - Slice 5: search filter (matchesSearch + visibleTasks)
+
+final class MatchesSearchTests: XCTestCase {
+    private func task(title: String = "", description: String = "", tags: [String] = []) -> Task {
+        var model = Task(id: 1, title: title, description: description, tags: tags)
+        model.createdDate = 1
+        return model
+    }
+
+    func testTitleMatch() {
+        XCTAssertTrue(matchesSearch(task(title: "Ship the search filter"), query: "search"))
+    }
+
+    func testDescriptionMatch() {
+        XCTAssertTrue(matchesSearch(task(description: "Add a search input line"), query: "input line"))
+    }
+
+    func testTagMatch() {
+        XCTAssertTrue(matchesSearch(task(tags: ["#search"]), query: "search"))
+    }
+
+    func testMatchIsCaseInsensitive() {
+        XCTAssertTrue(matchesSearch(task(title: "Filter Tasks", tags: ["#FILTER"]), query: "filter"))
+    }
+
+    func testTagStringsMatchWithHashPrefixStored() {
+        // Tags are matched as stored — the query matches both "work" and "#work"
+        // against a tag stored as "#working".
+        XCTAssertTrue(matchesSearch(task(tags: ["#working"]), query: "work"))
+        XCTAssertTrue(matchesSearch(task(tags: ["#working"]), query: "#work"))
+    }
+
+    func testNoMatch() {
+        XCTAssertFalse(matchesSearch(task(title: "Ship it", description: "body", tags: ["#ui"]), query: "zebra"))
+    }
+
+    func testEmptyQueryMatchesEverything() {
+        XCTAssertTrue(matchesSearch(task(title: "anything"), query: ""))
+    }
+
+    func testWhitespaceOnlyQueryMatchesEverything() {
+        // Whitespace-only queries are treated as no filter at all.
+        XCTAssertTrue(matchesSearch(task(title: "anything"), query: "   \n  "))
+    }
+
+    func testQueryIsTrimmedBeforeMatching() {
+        XCTAssertTrue(matchesSearch(task(title: "Ship it"), query: "  ship  "))
+    }
+
+    func testMultiWordQueriesAreCaseInsensitiveContain() {
+        XCTAssertTrue(matchesSearch(task(description: "The live filter is now sync"), query: "live FILTER"))
+    }
+}
+
+final class SearchFilterVisibleTasksTests: XCTestCase {
+    private func makeVisible(tasks: [Task], searchText: String) -> TaskUI {
+        var state = TaskUI()
+        state.tasks = tasks
+        state.searchText = searchText
+        return state
+    }
+
+    func testVisibleTasksFiltersByTitle() {
+        let tasks = [makeTask(id: 1, title: "Ship search"), makeTask(id: 2, title: "Jump backlog")]
+        let visible = makeVisible(tasks: tasks, searchText: "search").visibleTasks
+        XCTAssertEqual(visible.map { $0.id }, [1])
+    }
+
+    func testVisibleTasksFiltersByDescription() {
+        var taskRow = makeTask(id: 1, title: "Alpha")
+        taskRow.description = "search across the whole task"
+        let visible = makeVisible(tasks: [taskRow], searchText: "across").visibleTasks
+        XCTAssertEqual(visible.map { $0.id }, [1])
+    }
+
+    func testVisibleTasksFiltersByTag() {
+        let tasks = [makeTask(id: 1, tags: ["#search"]), makeTask(id: 2, tags: ["#backlog"])]
+        let visible = makeVisible(tasks: tasks, searchText: "search").visibleTasks
+        XCTAssertEqual(visible.map { $0.id }, [1])
+    }
+
+    func testEmptyQueryIsANoOp() {
+        let tasks = [makeTask(id: 1, title: "A"), makeTask(id: 2, title: "B")]
+        let state = makeVisible(tasks: tasks, searchText: "")
+        XCTAssertEqual(state.visibleTasks.map { $0.id }, [1, 2])
+    }
+
+    func testFilteredResultKeepsSortOrder() {
+        // Sort by title ascending, filter to a 2-out-of-3 subset — the sort
+        // applies AFTER the filter.
+        var state = makeVisible(
+            tasks: [
+                makeTask(id: 1, title: "Zebra", createdDate: 1),
+                makeTask(id: 2, title: "Alpha", createdDate: 2),
+                makeTask(id: 3, title: "Mango", createdDate: 3)
+            ],
+            searchText: ""
+        )
+        state.sortField = "title"
+        XCTAssertEqual(state.visibleTasks.map { $0.title }, ["Alpha", "Mango", "Zebra"])
+        state.searchText = "m"
+        XCTAssertEqual(state.visibleTasks.map { $0.title }, ["Mango"].sorted())
+    }
+
+    func testFilteredResultKeepsPinSplit() {
+        // Pinned-first ordering survives the search filter.
+        var state = TaskUI()
+        state.tasks = [
+            makeTask(id: 1, title: "unpinned"),
+            makeTask(id: 2, title: "pinned", tags: ["#pin"]),
+            makeTask(id: 3, title: "unpinned")
+        ]
+        state.pinTags = ["#pin"]
+        state.searchText = "unpinned"
+        XCTAssertEqual(state.visibleTasks.map { $0.id }, [1, 3])
+        XCTAssertEqual(state.rows.map { $0.task.id }, [1, 3])
+        XCTAssertFalse(state.rows[0].pinned)
+    }
+
+    func testFilterAndVisibilityTogglesInteract() {
+        // Backlog still hidden; search narrows within the visible set.
+        var state = TaskUI()
+        state.tasks = [
+            makeTask(id: 1, title: "backlog search", tags: ["#backlog"]),
+            makeTask(id: 2, title: "search"),
+            makeTask(id: 3, title: "unrelated")
+        ]
+        state.backlogTags = ["#backlog"]
+        state.searchText = "search"
+        XCTAssertEqual(state.visibleTasks.map { $0.id }, [2])
+        // Show backlog: the backlog task now matches too (the filter still applies).
+        state.showBacklog = true
+        XCTAssertEqual(state.visibleTasks.map { $0.id }, [1, 2])
+    }
+}
+
+final class RefreshPreservesInMemoryStateTests: XCTestCase {
+    /// The host must reload reminders from the store on refresh while keeping
+    /// the in-memory panel visibility and the search filter.
+    func testRefreshKeepsSearchAndRemindersFlagsAndLoadsNewReminders() {
+        var state = TaskUI()
+        state.tasks = [makeTask(id: 1, createdDate: 1)]
+        state.searchText = "ship"
+        state.showReminders = true
+        state.showBacklog = true
+        state.showCompleted = false
+
+        state.refreshed(
+            tasks: [makeTask(id: 1, createdDate: 1), makeTask(id: 2, createdDate: 2)],
+            sortField: "completed",
+            pinTags: [],
+            backlogTags: [],
+            agentTags: [],
+            reminders: [Reminder(id: 1, text: "buy milk"), Reminder(id: 2, text: "call Mom")]
+        )
+
+        XCTAssertEqual(state.searchText, "ship")
+        XCTAssertTrue(state.showReminders)
+        XCTAssertTrue(state.showBacklog)
+        XCTAssertFalse(state.showCompleted)
+        XCTAssertEqual(state.reminders.count, 2)
+        XCTAssertEqual(state.reminders[0].text, "buy milk")
+    }
+
+    func testRefreshWithoutSearchKeepsSearchEmpty() {
+        var state = TaskUI()
+        state.tasks = [makeTask(id: 1, createdDate: 1)]
+        state.searchText = ""
+        state.refreshed(
+            tasks: [makeTask(id: 1, createdDate: 1)],
+            sortField: "completed",
+            pinTags: [],
+            backlogTags: [],
+            agentTags: [],
+            reminders: []
+        )
+        XCTAssertEqual(state.searchText, "")
     }
 }

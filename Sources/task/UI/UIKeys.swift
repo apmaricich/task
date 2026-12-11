@@ -20,6 +20,11 @@ enum UIKey: Int, Equatable {
     case add = 13
     case enter = 14
     case edit = 15
+    // Slice 5 — search/filter + reminders + visibility toggles.
+    case search = 16
+    case reminders = 17
+    case toggleBacklog = 18
+    case toggleCompleted = 19
 }
 // swiftlint:enable identifier_name
 
@@ -47,12 +52,17 @@ enum UIIntent: Equatable {
 ///   p                -> .pin
 ///   d                -> .delete
 ///   y / Y            -> .confirm
-///   n / N / c / C    -> .cancel
+///   n / N / c        -> .cancel
+///   (capital C is re-bound to .toggleCompleted — slice 5)
 ///   ?                -> .help
 ///   q / Q            -> .quit
 ///   a                -> .add
 ///   Enter (CR/LF)    -> .enter
 ///   e                 -> .edit
+///   /                 -> .search
+///   r                 -> .reminders
+///   B                 -> .toggleBacklog
+///   C                 -> .toggleCompleted
 ///   ESC alone        -> .escape (1 byte)
 ///   anything else    -> .other (1 byte)
 func parseUIKey(_ bytes: [UInt8]) -> (UIKey, Int) {
@@ -77,10 +87,14 @@ func parseUIKey(_ bytes: [UInt8]) -> (UIKey, Int) {
     case 0x70: return (.pin, 1)     // 'p'
     case 0x64: return (.delete, 1)  // 'd'
     case 0x79, 0x59: return (.confirm, 1) // 'y', 'Y'
-    case 0x6E, 0x4E, 0x63, 0x43: return (.cancel, 1) // 'n', 'N', 'c', 'C'
+    case 0x6E, 0x4E, 0x63: return (.cancel, 1) // 'n', 'N', 'c'
     case 0x3F: return (.help, 1)    // '?'
     case 0x61: return (.add, 1)     // 'a'
     case 0x65: return (.edit, 1)    // 'e'
+    case 0x2F: return (.search, 1)  // '/'
+    case 0x72: return (.reminders, 1) // 'r'
+    case 0x42: return (.toggleBacklog, 1) // 'B'
+    case 0x43: return (.toggleCompleted, 1) // 'C'
     case 0x71, 0x51: return (.quit, 1) // 'q', 'Q'
     case 0x0D, 0x0A: return (.enter, 1) // CR / LF
     default: return (.other, 1)
@@ -99,8 +113,16 @@ func parseUIKey(_ bytes: [UInt8]) -> (UIKey, Int) {
 ///                                    the store would print an error and the
 ///                                    host would silently swallow it)
 ///   .add                          -> open the inline title prompt (mode
-///                                    .input, inputText cleared, help closed);
-///                                    no selected task required
+///                                    .input, inputPurpose .add, inputText
+///                                    cleared, help closed); no selected task
+///                                    required
+///   .search                       -> open the inline search prompt (mode
+///                                    .input, inputPurpose .search, inputText
+///                                    = current searchText, help closed);
+///                                    selection frozen, no selected task required
+///   .reminders                    -> toggle the reminders panel (in-memory)
+///   .toggleBacklog                -> toggle backlog visibility (in-memory)
+///   .toggleCompleted              -> toggle completed visibility (in-memory)
 ///   .delete                       -> enter confirm mode (no mutation yet)
 ///   .edit / .enter                -> open the field picker (mode .fieldPicker,
 ///                                    fieldPickerIndex 0, help closed);
@@ -108,7 +130,8 @@ func parseUIKey(_ bytes: [UInt8]) -> (UIKey, Int) {
 ///                                    empty list
 ///   .help                         -> toggle the help overlay
 ///   .quit                         -> quit
-///   .escape                       -> close the help overlay
+///   .escape                       -> close the help overlay; else clear the
+///                                    active search filter; else nothing
 ///   everything else               -> ignored
 ///
 /// Confirm mode (after d):
@@ -168,6 +191,50 @@ func reduceUIKey(_ key: UIKey, _ model: TaskUI, count: Int) -> (TaskUI, UIIntent
     return (next, intent)
 }
 
+/// Handles the normal-mode in-memory cases: opening an inline prompt (add /
+/// search — no selected task required, help closes, the selection stays
+/// put), the reminders panel + visibility toggles (pure in-memory flips —
+/// no intent), and Esc (help closes first, then an active search filter is
+/// cleared, then nothing). Returns the possibly-mutated model; the caller
+/// keeps the returned intent (`.none` for all of these).
+private func reduceNormalInMemoryKey(_ key: UIKey, _ model: inout TaskUI) -> TaskUI {
+    var next = model
+    switch key {
+    case .add:
+        // Open the inline title prompt.
+        next.mode = .input
+        next.inputPurpose = .add
+        next.inputText = ""
+        next.showHelp = false
+    case .search:
+        // Open the inline search prompt. inputText starts from the CURRENT
+        // filter (re-editing keeps the typed text); the input reducer syncs
+        // searchText on every keystroke, so the filter stays live.
+        next.mode = .input
+        next.inputPurpose = .search
+        next.inputText = next.searchText
+        next.showHelp = false
+    case .reminders:
+        next.showReminders.toggle()
+    case .toggleBacklog:
+        next.showBacklog.toggle()
+    case .toggleCompleted:
+        next.showCompleted.toggle()
+    case .escape:
+        // Help closes first — it is the overlay that owns the screen. Then an
+        // active search filter is cleared (Esc is the filter's off switch).
+        // Neither → unchanged.
+        if next.showHelp {
+            next.showHelp = false
+        } else if !next.searchText.isEmpty {
+            next.searchText = ""
+        }
+    default:
+        break
+    }
+    return next
+}
+
 /// Reduces a key in normal mode (no confirm pending).
 private func reduceNormalModeKey(
     _ key: UIKey, next: TaskUI, count: Int, selectedId: Int?
@@ -188,13 +255,11 @@ private func reduceNormalModeKey(
         if let id = selectedId { intent = .toggleDone(taskId: id) }
     case .pin:
         if let id = selectedId, !next.pinTags.isEmpty { intent = .togglePin(taskId: id) }
-    case .add:
-        // Open the inline title prompt. Help overlay closes — entering input
-        // must not draw it. Requires no selected task: adding is the point,
-        // even with an empty list.
-        next.mode = .input
-        next.inputText = ""
-        next.showHelp = false
+    case .add, .search, .reminders, .toggleBacklog, .toggleCompleted, .escape:
+        // The in-memory cases (prompt opening + panel/visibility toggles +
+        // Esc) — see reduceNormalInMemoryKey.
+        next = reduceNormalInMemoryKey(key, &next)
+        return (next, intent)
     case .enter, .edit:
         // Open the field picker (title / description). Help overlay closes —
         // entering the picker must not draw it. Requires a selected task:
@@ -211,8 +276,6 @@ private func reduceNormalModeKey(
     case .quit:
         next.quit = true
         intent = .quit
-    case .escape:
-        next.showHelp = false
     case .confirm, .cancel:
         break // not meaningful in normal mode — ignore
     case .other:
