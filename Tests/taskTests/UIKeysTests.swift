@@ -138,6 +138,32 @@ final class ParseUIKeyTests: XCTestCase {
         XCTAssertEqual(key, .add)
         XCTAssertEqual(consumed, 1)
     }
+
+    // Slice 4 — the edit / enter keys.
+
+    func testEIsEdit() {
+        let (key, consumed) = parseUIKey([0x65])
+        XCTAssertEqual(key, .edit)
+        XCTAssertEqual(consumed, 1)
+    }
+
+    func testCapitalEIsNotEdit() {
+        // 'E' is not bound — only the lowercase 'e' opens the picker.
+        let (key, _) = parseUIKey([0x45])
+        XCTAssertEqual(key, .other)
+    }
+
+    func testCarriageReturnIsEnter() {
+        let (key, consumed) = parseUIKey([0x0D])
+        XCTAssertEqual(key, .enter)
+        XCTAssertEqual(consumed, 1)
+    }
+
+    func testLineFeedIsEnter() {
+        let (key, consumed) = parseUIKey([0x0A])
+        XCTAssertEqual(key, .enter)
+        XCTAssertEqual(consumed, 1)
+    }
 }
 
 final class ReduceUIKeyTests: XCTestCase {
@@ -414,6 +440,163 @@ final class ReduceUIKeyTests: XCTestCase {
         XCTAssertEqual(after.mode, .input)
         XCTAssertEqual(after.quit, false)
         XCTAssertEqual(intent, .none)
+    }
+
+    // Slice 4 — the edit key opens the field picker.
+
+    func testEnterOpensFieldPickerHelpClosedAndSelectionFrozen() {
+        var state = model(selection: 2, showHelp: true)
+        state.transientMessage = "Error: stale"
+        let (after, intent) = reduceUIKey(.enter, state, count: 5)
+        XCTAssertEqual(after.mode, .fieldPicker)
+        XCTAssertEqual(after.fieldPickerIndex, 0)
+        XCTAssertFalse(after.showHelp)
+        XCTAssertEqual(after.selection, 2)
+        XCTAssertEqual(intent, .none)
+        XCTAssertNil(after.transientMessage, "transient error line is cleared on any key")
+    }
+
+    func testEditOpensFieldPickerHelpClosedAndSelectionFrozen() {
+        let (after, intent) = reduceUIKey(.edit, model(selection: 3, showHelp: true), count: 5)
+        XCTAssertEqual(after.mode, .fieldPicker)
+        XCTAssertEqual(after.fieldPickerIndex, 0)
+        XCTAssertFalse(after.showHelp)
+        XCTAssertEqual(after.selection, 3)
+        XCTAssertEqual(intent, .none)
+    }
+
+    func testEnterAndEditAreEquivalent() {
+        let (fromEnter, intentEnter) = reduceUIKey(.enter, model(selection: 1), count: 5)
+        let (fromEdit, intentEdit) = reduceUIKey(.edit, model(selection: 1), count: 5)
+        XCTAssertEqual(fromEnter.mode, fromEdit.mode)
+        XCTAssertEqual(fromEnter.fieldPickerIndex, fromEdit.fieldPickerIndex)
+        XCTAssertEqual(fromEnter.showHelp, fromEdit.showHelp)
+        XCTAssertEqual(intentEnter, intentEdit)
+        XCTAssertEqual(fromEnter.selection, fromEdit.selection)
+    }
+
+    func testEmptyListEnterDoesNotEnterPicker() {
+        let (after, intent) = reduceUIKey(.enter, model(selection: 0), count: 0)
+        XCTAssertEqual(after.mode, .normal)
+        XCTAssertEqual(after.selection, 0)
+        XCTAssertEqual(intent, .none)
+    }
+
+    func testEmptyListEditDoesNotEnterPicker() {
+        let (after, intent) = reduceUIKey(.edit, model(selection: 0), count: 0)
+        XCTAssertEqual(after.mode, .normal)
+        XCTAssertEqual(intent, .none)
+    }
+
+    func testTransientMessageIsClearedOnAnyKey() {
+        var state = model(selection: 1)
+        state.transientMessage = "Error: something went wrong"
+        for key: UIKey in [.other, .down, .help, .quit] {
+            let (after, _) = reduceUIKey(key, state, count: 5)
+            XCTAssertNil(after.transientMessage, "transient message must clear on every key press")
+        }
+    }
+
+    // Slice 4 — the field picker.
+
+    private func pickerModel(selection: Int = 0, index: Int = 0) -> TaskUI {
+        var state = model(selection: selection)
+        state.mode = .fieldPicker
+        state.fieldPickerIndex = index
+        return state
+    }
+
+    func testFieldPickerDownMovesToDescriptionAndClamps() {
+        let (moved, _) = reduceUIKey(.down, pickerModel(index: 0), count: 5)
+        XCTAssertEqual(moved.fieldPickerIndex, 1)
+        let (clamped, _) = reduceUIKey(.down, pickerModel(index: 1), count: 5)
+        XCTAssertEqual(clamped.fieldPickerIndex, 1)
+    }
+
+    func testFieldPickerUpMovesToTitleAndClamps() {
+        let (moved, _) = reduceUIKey(.up, pickerModel(index: 1), count: 5)
+        XCTAssertEqual(moved.fieldPickerIndex, 0)
+        let (clamped, _) = reduceUIKey(.up, pickerModel(index: 0), count: 5)
+        XCTAssertEqual(clamped.fieldPickerIndex, 0)
+    }
+
+    func testFieldPickerKeepsSelectionFrozenWhileMoving() {
+        let before = pickerModel(selection: 3, index: 0)
+        let (down, _) = reduceUIKey(.down, before, count: 5)
+        XCTAssertEqual(down.selection, 3)
+        XCTAssertEqual(down.fieldPickerIndex, 1)
+    }
+
+    func testFieldPickerEnterEmitsEditTaskForChosenField() {
+        let (titleAfter, titleIntent) = reduceUIKey(.enter, pickerModel(selection: 2, index: 0), count: 5)
+        XCTAssertEqual(titleIntent, .editTask(taskId: 3, field: .title))
+        XCTAssertEqual(titleAfter.mode, .normal)
+        XCTAssertEqual(titleAfter.fieldPickerIndex, 0)
+
+        let (descAfter, descIntent) = reduceUIKey(.enter, pickerModel(selection: 2, index: 1), count: 5)
+        XCTAssertEqual(descIntent, .editTask(taskId: 3, field: .description))
+        XCTAssertEqual(descAfter.mode, .normal)
+        XCTAssertEqual(descAfter.fieldPickerIndex, 0)
+    }
+
+    func testFieldPickerEnterWithNoSelectedTaskCancelsOut() {
+        var state = pickerModel(selection: 0, index: 0)
+        state.tasks = []
+        let (after, intent) = reduceUIKey(.enter, state, count: 0)
+        XCTAssertEqual(after.mode, .normal)
+        XCTAssertEqual(after.fieldPickerIndex, 0)
+        XCTAssertEqual(intent, .none)
+    }
+
+    func testFieldPickerEscapeCancelsOut() {
+        let (after, intent) = reduceUIKey(.escape, pickerModel(selection: 1, index: 1), count: 5)
+        XCTAssertEqual(after.mode, .normal)
+        XCTAssertEqual(after.fieldPickerIndex, 0)
+        XCTAssertEqual(intent, .none)
+    }
+
+    func testFieldPickerCancelCancelsOut() {
+        let (after, intent) = reduceUIKey(.cancel, pickerModel(selection: 1, index: 1), count: 5)
+        XCTAssertEqual(after.mode, .normal)
+        XCTAssertEqual(after.fieldPickerIndex, 0)
+        XCTAssertEqual(intent, .none)
+    }
+
+    func testFieldPickerQuitQuits() {
+        let (after, intent) = reduceUIKey(.quit, pickerModel(selection: 1, index: 1), count: 5)
+        XCTAssertTrue(after.quit)
+        XCTAssertEqual(intent, .quit)
+    }
+
+    func testFieldPickerIgnoresEverythingElse() {
+        let before = pickerModel(selection: 2, index: 1)
+        let (after, intent) = reduceUIKey(.space, before, count: 5)
+        XCTAssertEqual(after.mode, .fieldPicker)
+        XCTAssertEqual(after.fieldPickerIndex, 1)
+        XCTAssertEqual(after.selection, 2)
+        XCTAssertFalse(after.quit)
+        XCTAssertEqual(intent, .none)
+    }
+
+    func testFieldPickerOtherIsIgnored() {
+        let before = pickerModel(selection: 1, index: 1)
+        let (after, intent) = reduceUIKey(.other, before, count: 5)
+        XCTAssertEqual(after.mode, .fieldPicker)
+        XCTAssertEqual(after.fieldPickerIndex, 1)
+        XCTAssertEqual(after.selection, 1)
+        XCTAssertEqual(intent, .none)
+    }
+
+    func testFieldPickerEnterConfirmsAndEditIsIgnored() {
+        // .enter confirms the picker; .edit is not a confirm key inside it.
+        let (confirmAfter, confirmIntent) = reduceUIKey(.enter, pickerModel(selection: 0, index: 0), count: 5)
+        XCTAssertEqual(confirmIntent, .editTask(taskId: 1, field: .title))
+        XCTAssertEqual(confirmAfter.mode, .normal)
+
+        let (editAfter, editIntent) = reduceUIKey(.edit, pickerModel(selection: 0, index: 0), count: 5)
+        XCTAssertEqual(editIntent, .none)
+        XCTAssertEqual(editAfter.mode, .fieldPicker)
+        XCTAssertEqual(editAfter.fieldPickerIndex, 0)
     }
 }
 

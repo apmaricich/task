@@ -8,7 +8,7 @@ import Glibc
 // MARK: - Model
 
 /// The editable task fields exposed by the interactive edit session.
-enum EditField {
+enum EditField: Equatable {
     case title
     case description
 
@@ -22,7 +22,7 @@ enum EditField {
 }
 
 /// The outcome of an interactive edit session.
-enum EditResult {
+enum EditResult: Equatable {
     /// The task was saved with the new value.
     case saved
     /// Normalized value equaled the old value; nothing was saved.
@@ -291,15 +291,23 @@ func runEditor(editorCommand: String, filePath: String) -> EditorRunOutcome {
     return .failed("editor stopped unexpectedly")
 }
 
-/// Runs the interactive edit session for a task: field picker → editor →
-/// read-back → normalize → validate → save.
+/// Runs the spawn/read-back/normalize/validate/save core of an edit session
+/// for one field. This is the reusable seam behind both the CLI-side
+/// `editTaskField` wrapper (which adds the inline field picker) and the
+/// TUI host (which picks the field itself).
 ///
-/// Returns the result of the session. Never exits the process; all error
-/// printing and exit codes are the caller's responsibility. Always attempts
-/// to clean up the temp file.
-func editTaskField(store: TaskStore, task: Task) -> EditResult {
-    guard let field = selectFieldToEdit() else { return .cancelled }
-
+/// `runEditor` receives `(editorCommand, filePath)` exactly like `runEditor`;
+/// the default is the real `posix_spawn` launcher. Callers that must avoid
+/// launching a real editor (tests) inject a fake.
+///
+/// Always attempts to clean up the temp file. Never exits the process; all
+/// error printing and exit codes are the caller's responsibility.
+func runEditSession(
+    store: TaskStore,
+    task: Task,
+    field: EditField,
+    runEditor: (String, String) -> EditorRunOutcome = { runEditor(editorCommand: $0, filePath: $1) }
+) -> EditResult {
     let filePath = tempFilePath(forTaskId: task.id, field: field)
     defer {
         try? FileManager.default.removeItem(atPath: filePath)
@@ -315,7 +323,7 @@ func editTaskField(store: TaskStore, task: Task) -> EditResult {
 
     let editorCommand = resolveEditorCommand()
     let editorName = editorCommand.split(separator: " ").first.map(String.init) ?? editorCommand
-    switch runEditor(editorCommand: editorCommand, filePath: filePath) {
+    switch runEditor(editorCommand, filePath) {
     case .success:
         break // continue to read-back
     case .notFound:
@@ -357,4 +365,15 @@ func editTaskField(store: TaskStore, task: Task) -> EditResult {
         return .saved
     }
     return .error("task #\(task.id) not found")
+}
+
+/// Runs the interactive edit session for a task: field picker → editor →
+/// read-back → normalize → validate → save.
+///
+/// Returns the result of the session. Never exits the process; all error
+/// printing and exit codes are the caller's responsibility. Always attempts
+/// to clean up the temp file.
+func editTaskField(store: TaskStore, task: Task) -> EditResult {
+    guard let field = selectFieldToEdit() else { return .cancelled }
+    return runEditSession(store: store, task: task, field: field)
 }

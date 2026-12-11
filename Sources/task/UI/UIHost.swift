@@ -143,6 +143,86 @@ private func makeFrame(_ model: inout TaskUI) -> String {
     return renderTaskFrame(model: model, headerCounts: headerCounts, pinCount: pinCount, width: width, height: height)
 }
 
+/// Restores the ORIGINAL termios and leaves the alternate screen + shows the
+/// cursor — the suspend half of the editor hand-off (design §7). The editor
+/// must own the foreground terminal: the TUI yields it during the spawn.
+private func suspendForEditor(saved: termios) {
+    var savedCopy = saved
+    tcsetattr(STDIN_FILENO, TCSANOW, &savedCopy)
+    writeUI("\u{1b}[?25h\u{1b}[?1049l") // show cursor, leave the alt screen
+}
+
+/// Re-enters raw mode and the alternate screen with the cursor hidden — the
+/// resume half of the editor hand-off. The editor has exited; the TUI redraws.
+private func resumeAfterEditor(raw: termios) {
+    var rawCopy = raw
+    tcsetattr(STDIN_FILENO, TCSANOW, &rawCopy)
+    writeUI("\u{1b}[?1049h\u{1b}[?25l") // re-enter the alt screen, hide cursor
+}
+
+/// Drives the key/refresh/render cycle until quit. Owns the render/refresh
+/// state; the caller owns the raw-mode + alternate-screen lifecycle and the
+/// editor hand-off (suspend/resume are injected here).
+private func runUIEventLoop(
+    store: TaskStore,
+    model: inout TaskUI,
+    suspendForEditor: () -> Void,
+    resumeAfterEditor: () -> Void
+) {
+    var lastFrame = ""
+    var lastRefresh = Date()
+
+    func render(force: Bool = false) {
+        let current = makeFrame(&model)
+        if force || current != lastFrame {
+            lastFrame = current
+            writeUI("\u{1b}[H\u{1b}[2J\(current)")
+        }
+    }
+
+    render(force: true)
+
+    while !model.quit {
+        var forceRedraw = false
+        if model.mode == .input {
+            // Input mode: the key stream is parsed with the INPUT parser, so
+            // 'q'/'Q'/'a' type as characters, Escape cancels (not "quit"), and
+            // Enter submits. No navigation key fires.
+            if let key = readUIInputKey() {
+                let (reduced, intent) = reduceUIInputKey(key, model)
+                model = reduced
+                forceRedraw = applyUIIntent(
+                    intent,
+                    store: store,
+                    model: &model,
+                    suspendForEditor: suspendForEditor,
+                    resumeAfterEditor: resumeAfterEditor
+                )
+            }
+        } else if let key = readUIKey() {
+            let (reduced, intent) = reduceUIKey(key, model, count: model.count)
+            model = reduced
+            forceRedraw = applyUIIntent(
+                intent,
+                store: store,
+                model: &model,
+                suspendForEditor: suspendForEditor,
+                resumeAfterEditor: resumeAfterEditor
+            )
+        }
+
+        if Date().timeIntervalSince(lastRefresh) >= uiRefreshInterval {
+            reloadFromStore(store: store, model: &model)
+            lastRefresh = Date()
+        }
+
+        // After an edit the alt screen has been discarded — a full frame
+        // must be re-drawn even though the frame is byte-identical, or the
+        // screen is left blank.
+        render(force: forceRedraw)
+    }
+}
+
 /// Runs the full-screen task list. Owns the raw-mode + alternate-screen
 /// lifecycle: restores the terminal on every exit path via defer.
 func runTaskUI(store: TaskStore) {
@@ -173,42 +253,16 @@ func runTaskUI(store: TaskStore) {
     }
 
     var model = initialTaskUI(store: store)
-    var lastFrame = ""
-    var lastRefresh = Date()
 
-    func render(force: Bool = false) {
-        let current = makeFrame(&model)
-        if force || current != lastFrame {
-            lastFrame = current
-            writeUI("\u{1b}[H\u{1b}[2J\(current)")
-        }
-    }
-
-    render(force: true)
-
-    while !model.quit {
-        if model.mode == .input {
-            // Input mode: the key stream is parsed with the INPUT parser, so
-            // 'q'/'Q'/'a' type as characters, Escape cancels (not "quit"), and
-            // Enter submits. No navigation key fires.
-            if let key = readUIInputKey() {
-                let (reduced, intent) = reduceUIInputKey(key, model)
-                model = reduced
-                applyUIIntent(intent, store: store, model: &model)
-            }
-        } else if let key = readUIKey() {
-            let (reduced, intent) = reduceUIKey(key, model, count: model.count)
-            model = reduced
-            applyUIIntent(intent, store: store, model: &model)
-        }
-
-        if Date().timeIntervalSince(lastRefresh) >= uiRefreshInterval {
-            reloadFromStore(store: store, model: &model)
-            lastRefresh = Date()
-        }
-
-        render()
-    }
+    // The suspend/resume pair around the editor. The saved termios and the
+    // raw copy stay here in runTaskUI; the hand-off is just two closures so
+    // applyUIIntent can drive it without duplicating that state.
+    runUIEventLoop(
+        store: store,
+        model: &model,
+        suspendForEditor: { suspendForEditor(saved: saved) },
+        resumeAfterEditor: { resumeAfterEditor(raw: raw) }
+    )
 }
 
 /// Reloads the model from the store, keeping all in-memory state (visibility
@@ -228,21 +282,35 @@ private func reloadFromStore(store: TaskStore, model: inout TaskUI) {
 /// Applies the intent the reducer returned: performs the store mutation (if
 /// any) and reloads the model from the store. The pure core stays pure; this
 /// is the only place intents touch the store.
-private func applyUIIntent(_ intent: UIIntent, store: TaskStore, model: inout TaskUI) {
+///
+/// Returns true when the frame must be force-redrawn — after a successful
+/// `.editTask` the editor has left the alt screen, so the byte-compare redraw
+/// skip would leave a blank frame.
+@discardableResult
+private func applyUIIntent(
+    _ intent: UIIntent,
+    store: TaskStore,
+    model: inout TaskUI,
+    suspendForEditor: () -> Void,
+    resumeAfterEditor: () -> Void
+) -> Bool {
     switch intent {
     case .none:
-        return
+        return false
     case .quit:
-        return // model.quit is already set by the reducer — the loop exits
+        return false // model.quit is already set by the reducer — the loop exits
     case .toggleDone(let id):
         _ = store.done(id: id)
         reloadFromStore(store: store, model: &model)
+        return false
     case .togglePin(let id):
         _ = store.pinTask(id: id)
         reloadFromStore(store: store, model: &model)
+        return false
     case .deleteTask(let id):
         _ = store.delete(id: id)
         reloadFromStore(store: store, model: &model)
+        return false
     case .addTask(let title):
         // Description is intentionally empty — the optional description
         // prompt is deferred to a later slice (editable via the edit flow).
@@ -253,5 +321,29 @@ private func applyUIIntent(_ intent: UIIntent, store: TaskStore, model: inout Ta
         if let index = model.rows.firstIndex(where: { $0.task.id == added.id }) {
             model.selection = index
         }
+        return false
+    case .editTask(let taskId, let field):
+        // Re-read the task fresh — the list may have changed since the reducer
+        // captured the id. A stale id must not crash the session; the error is
+        // reported as a transient message instead of aborting.
+        guard let task = store.getTask(id: taskId) else {
+            model.transientMessage = "task #\(taskId) not found"
+            return false
+        }
+        suspendForEditor()
+        // If anything throws or exits between suspend and resume, the
+        // deferred resume still runs — the terminal is put back exactly once.
+        defer { resumeAfterEditor() }
+        let outcome = runEditSession(store: store, task: task, field: field)
+        switch outcome {
+        case .saved:
+            // Fresh data, same selection contract as every other mutation.
+            reloadFromStore(store: store, model: &model)
+        case .noChanges, .cancelled:
+            break // nothing changed — nothing to reload
+        case .error(let message):
+            model.transientMessage = "Error: \(message)"
+        }
+        return true // the alt screen is discarded by the suspend — force a redraw
     }
 }

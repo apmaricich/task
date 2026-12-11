@@ -76,6 +76,11 @@ func uiHeaderLine(headerCounts: ListHeaderCounts, pinCount: Int, width: Int) -> 
 /// hints for this slice (move / done / pin / delete / help / quit) in normal
 /// mode, or the confirm prompt in confirm mode.
 func uiStatusBarLine(model: TaskUI, width: Int) -> String {
+    // A transient error line (e.g. a failed edit) replaces the status bar
+    // hints, in normal mode and in confirm mode alike — red, truncated.
+    if let message = model.transientMessage {
+        return truncateLine("\(taskUIRed)\(message)\(taskUIReset)", width: width)
+    }
     if model.mode == .confirm {
         if let task = model.selectedTask {
             let prompt = "Delete task #\(task.id)?  y confirm / Esc cancel"
@@ -85,8 +90,23 @@ func uiStatusBarLine(model: TaskUI, width: Int) -> String {
     }
     let hints = model.showHelp
         ? "Esc/? close   q quit"
-        : "j/k move   Space done   p pin   a add   d delete   ? help   q quit"
+        : "j/k move   Enter edit   Space done   p pin   a add   d delete   ? help   q quit"
     return truncateLine("\(taskUIDim)\(hints)\(taskUIReset)", width: width)
+}
+
+/// The status-bar line drawn in the last row when the model is in the field
+/// picker: the two selectable fields with a `> ` on the selected one, then the
+/// `Enter choose   Esc cancel` hints. Truncates to `width` (never splitting an
+/// ANSI escape). Does not depend on any selected task — safe with an empty
+/// list (the reducer simply will not enter this mode then).
+func uiFieldPickerLine(model: TaskUI, width: Int) -> String {
+    let options = ["title", "description"]
+    let selected = max(0, min(model.fieldPickerIndex, options.count - 1))
+    let fields = options.enumerated().map { index, option in
+        (index == selected ? "> " : "  ") + option
+    }.joined(separator: "   ")
+    let line = "Edit:  \(fields)   |   \(taskUIDim)Enter choose   Esc cancel\(taskUIReset)"
+    return truncateLine(line, width: width)
 }
 
 /// The input line drawn in the last row of the frame when the model is in
@@ -230,9 +250,10 @@ func uiListViewportRows(model: TaskUI, width: Int, height: Int) -> Int {
 /// A bordered box drawn on top of the frame in the middle rows.
 func uiHelpOverlayLines(width: Int) -> [String] {
     let contents = [
-        "Key help (slice 3)",
+        "Key help (slice 4)",
         "j/k, arrows   move selection",
         "g / G         first / last row",
+        "Enter / e     edit the selected task",
         "Space         toggle done",
         "p             pin / unpin",
         "a             add: inline title prompt",
@@ -241,9 +262,8 @@ func uiHelpOverlayLines(width: Int) -> [String] {
         "Esc           close this help",
         "q             quit",
         "",
-        "Add flow is live (inline title prompt;",
-        "description prompt still deferred —",
-        "editable via the edit flow, slice 4).",
+        "Edit flow is live (Enter / e → field",
+        "picker → temp file + $VISUAL).",
         "Later: search / reminders (5),",
         "polish (6)"
     ]
@@ -301,6 +321,20 @@ private func renderBodyLines(model: TaskUI, width: Int, height: Int, viewportRow
     return lines
 }
 
+/// Picks the bottom status-bar line for the current mode: input line in
+/// input mode, the field-picker line in the field picker, otherwise the status
+/// bar (which itself honours the transient error line and the confirm prompt).
+func uiStatusLine(model: TaskUI, width: Int) -> String {
+    switch model.mode {
+    case .input:
+        return uiInputLine(model: model, width: width)
+    case .fieldPicker:
+        return uiFieldPickerLine(model: model, width: width)
+    default:
+        return uiStatusBarLine(model: model, width: width)
+    }
+}
+
 /// Builds the full-screen frame: header, divider, the selected window of rows
 /// with the detail pane (right column in wide layout, block below the list in
 /// narrow), and a status bar — exactly `height` lines. When the help overlay
@@ -308,17 +342,13 @@ private func renderBodyLines(model: TaskUI, width: Int, height: Int, viewportRow
 func renderTaskFrame(model: TaskUI, headerCounts: ListHeaderCounts, pinCount: Int, width: Int, height: Int) -> String {
     if height < 3 || width < 4 {
         // Degenerate tiny pane — header + status bar only.
-        let status = model.mode == .input
-            ? uiInputLine(model: model, width: width)
-            : uiStatusBarLine(model: model, width: width)
+        let status = uiStatusLine(model: model, width: width)
         return "\(truncateLine("task ui", width: width))\r\n\(status)"
     }
 
     let header = uiHeaderLine(headerCounts: headerCounts, pinCount: pinCount, width: width)
     let separator = truncateLine(String(repeating: "-", count: width), width: width)
-    let status = model.mode == .input
-        ? uiInputLine(model: model, width: width)
-        : uiStatusBarLine(model: model, width: width)
+    let status = uiStatusLine(model: model, width: width)
     let viewportRows = uiListViewportRows(model: model, width: width, height: height)
     let body = renderBodyLines(model: model, width: width, height: height, viewportRows: viewportRows)
 

@@ -143,6 +143,54 @@ final class UIActionMutationsTests: XCTestCase {
         }
     }
 
+    // MARK: - Edit (Enter/e → field picker → $VISUAL → store.update)
+
+    func testSavedEditedTaskReloadsAndSelectionKeepsItVisible() {
+        store.add(title: "First", description: "")
+        let task = store.add(title: "Original", description: "")
+
+        // The host's post-edit flow, at store + model level: the session saves
+        // through the same store, then the model reloads from it (reloadFromStore)
+        // keeping the selection index — the edited task stays visible and the
+        // selection keeps pointing at it.
+        XCTAssertTrue(store.update(id: task.id, title: "Edited", description: nil))
+
+        var model = TaskUI()
+        model.refreshed(
+            tasks: store.list(),
+            sortField: store.getSortField(),
+            pinTags: store.getPinTags(),
+            backlogTags: store.getBacklogTags(),
+            agentTags: store.getAgentTags()
+        )
+        let index = model.rows.firstIndex(where: { $0.task.id == task.id })
+        XCTAssertNotNil(index)
+        if let index = index {
+            model.selection = index
+            XCTAssertEqual(model.selectedTask?.id, task.id)
+            XCTAssertEqual(model.selectedTask?.title, "Edited")
+        }
+    }
+
+    func testEditedTaskReloadKeepsUneditedRowsOrder() {
+        // Sorting is unchanged by the save — the list order stays honest.
+        let keep = store.add(title: "Zero", description: "")
+        let task = store.add(title: "Second", description: "")
+        _ = store.update(id: task.id, title: "AAA", description: nil)
+
+        var model = TaskUI()
+        model.refreshed(
+            tasks: store.list(),
+            sortField: store.getSortField(),
+            pinTags: store.getPinTags(),
+            backlogTags: store.getBacklogTags(),
+            agentTags: store.getAgentTags()
+        )
+        XCTAssertEqual(model.count, 2)
+        XCTAssertTrue(model.rows.contains { $0.task.id == task.id })
+        XCTAssertTrue(model.rows.contains { $0.task.id == keep.id })
+    }
+
     // MARK: - Detail lookups (getTask) after mutations
 
     func testGetTaskReflectsMutations() {

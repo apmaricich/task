@@ -374,3 +374,130 @@ final class UIInputModeFrameTests: XCTestCase {
         XCTAssertFalse(rendered.contains("Delete task #1?"))
     }
 }
+
+// MARK: - Field picker line (slice 4)
+
+final class UIFieldPickerLineTests: XCTestCase {
+    private func pickerModel(tasks: [Task] = [detailTask()], index: Int = 0) -> TaskUI {
+        var state = TaskUI()
+        state.tasks = tasks
+        state.mode = .fieldPicker
+        state.fieldPickerIndex = index
+        return state
+    }
+
+    func testRendersBothFieldsWithSelectedMarker() {
+        let line = uiFieldPickerLine(model: pickerModel(index: 0), width: 80)
+        XCTAssertTrue(line.contains("title"), "expected title: \(line)")
+        XCTAssertTrue(line.contains("description"), "expected description: \(line)")
+        XCTAssertTrue(line.contains("> title"), "expected the marker on title: \(line)")
+        XCTAssertFalse(line.contains("> description"), "marker must not move: \(line)")
+    }
+
+    func testSelectedMarkerFollowsPickerIndex() {
+        let line = uiFieldPickerLine(model: pickerModel(index: 1), width: 80)
+        XCTAssertTrue(line.contains("> description"))
+        XCTAssertFalse(line.contains("> title"))
+    }
+
+    func testShowsEnterChooseAndEscCancelHints() {
+        let line = uiFieldPickerLine(model: pickerModel(index: 0), width: 100)
+        XCTAssertTrue(line.contains("Enter choose"))
+        XCTAssertTrue(line.contains("Esc cancel"))
+    }
+
+    func testTruncatesToWidth() {
+        let line = uiFieldPickerLine(model: pickerModel(index: 0), width: 30)
+        XCTAssertLessThanOrEqual(visibleWidth(line), 30)
+    }
+
+    func testClampsOutOfRangePickerIndex() {
+        // Defensive: an out-of-range index is clamped rather than crashing.
+        let line = uiFieldPickerLine(model: pickerModel(index: 9), width: 80)
+        XCTAssertTrue(line.contains("description"))
+    }
+
+    func testEmptyListDoesNotCrash() {
+        let line = uiFieldPickerLine(model: pickerModel(tasks: [], index: 0), width: 80)
+        XCTAssertTrue(line.contains("title"))
+    }
+}
+
+// MARK: - Field picker frame (slice 4)
+
+final class UIFieldPickerFrameTests: XCTestCase {
+    private func pickerFrame(tasks: [Task] = [detailTask()], index: Int = 0, width: Int = 100, height: Int = 12) -> String {
+        var state = model(tasks: tasks)
+        state.mode = .fieldPicker
+        state.fieldPickerIndex = index
+        return frame(state, width: width, height: height)
+    }
+
+    func testFrameUsesPickerLineAsStatusBar() {
+        let rendered = pickerFrame()
+        let lines = rendered.components(separatedBy: "\r\n")
+        XCTAssertEqual(lines.count, 12)
+        XCTAssertTrue(lines.last!.contains("Enter choose"), "expected the picker line: \(lines.last!)")
+        XCTAssertFalse(lines.last!.contains("Space done"), "normal hints must not show in the picker mode")
+    }
+
+    func testFrameKeepsHeaderAndDivider() {
+        let rendered = pickerFrame(index: 1)
+        let lines = rendered.components(separatedBy: "\r\n")
+        XCTAssertTrue(lines[0].contains("task ui"))
+        XCTAssertTrue(lines[1].contains("-"))
+    }
+
+    func testEmptyListStillRendersFrame() {
+        let rendered = pickerFrame(tasks: [], width: 80, height: 10)
+        let lines = rendered.components(separatedBy: "\r\n")
+        XCTAssertEqual(lines.count, 10)
+        XCTAssertTrue(rendered.contains("No tasks yet."))
+        XCTAssertTrue(lines.last!.contains("Enter choose"))
+    }
+
+    func testPickerFrameExactHeight() {
+        let rendered = pickerFrame(index: 1, width: 140, height: 20)
+        XCTAssertEqual(rendered.components(separatedBy: "\r\n").count, 20)
+    }
+}
+
+// MARK: - Transient error line (slice 4)
+
+final class UITransientMessageTests: XCTestCase {
+    func testNormalModeErrorReplacesStatusBarHints() {
+        var state = model()
+        state.transientMessage = "Error: boom"
+        let bar = uiStatusBarLine(model: state, width: 100)
+        XCTAssertTrue(bar.contains("Error: boom"))
+        XCTAssertTrue(bar.contains("\u{1b}[38;5;167m"), "expected the red error color: \(bar)")
+        XCTAssertFalse(bar.contains("Space done"), "hints must not show when an error is pending")
+    }
+
+    func testConfirmModeErrorReplacesTheDeletePrompt() {
+        var state = model(mode: .confirm)
+        state.transientMessage = "Error: boom"
+        let bar = uiStatusBarLine(model: state, width: 100)
+        XCTAssertTrue(bar.contains("Error: boom"))
+        XCTAssertFalse(bar.contains("Delete task #1?"), "the confirm prompt must not show when an error is pending")
+    }
+
+    func testFrameRendersTheErrorInsteadOfHints() {
+        var state = model()
+        state.transientMessage = "Error: save failed"
+        let rendered = frame(state, width: 100, height: 12)
+        let lines = rendered.components(separatedBy: "\r\n")
+        XCTAssertTrue(lines.last!.contains("Error: save failed"))
+    }
+
+    func testHelpOverlayOpenWithEmptyListDoesNotBreak() {
+        // Help open + an empty list — the overlay must still render (the list
+        // being empty must not crash the frame).
+        var state = model(tasks: [], showHelp: true)
+        let rendered = frame(state, width: 80, height: 12)
+        let lines = rendered.components(separatedBy: "\r\n")
+        XCTAssertEqual(lines.count, 12)
+        XCTAssertTrue(rendered.contains("Key help"))
+        XCTAssertTrue(lines[0].contains("task ui"))
+    }
+}

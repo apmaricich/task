@@ -18,6 +18,8 @@ enum UIKey: Int, Equatable {
     case confirm = 11
     case cancel = 12
     case add = 13
+    case enter = 14
+    case edit = 15
 }
 // swiftlint:enable identifier_name
 
@@ -30,6 +32,7 @@ enum UIIntent: Equatable {
     case togglePin(taskId: Int)
     case deleteTask(taskId: Int)
     case addTask(title: String)
+    case editTask(taskId: Int, field: EditField)
     case quit
 }
 
@@ -48,6 +51,8 @@ enum UIIntent: Equatable {
 ///   ?                -> .help
 ///   q / Q            -> .quit
 ///   a                -> .add
+///   Enter (CR/LF)    -> .enter
+///   e                 -> .edit
 ///   ESC alone        -> .escape (1 byte)
 ///   anything else    -> .other (1 byte)
 func parseUIKey(_ bytes: [UInt8]) -> (UIKey, Int) {
@@ -75,7 +80,9 @@ func parseUIKey(_ bytes: [UInt8]) -> (UIKey, Int) {
     case 0x6E, 0x4E, 0x63, 0x43: return (.cancel, 1) // 'n', 'N', 'c', 'C'
     case 0x3F: return (.help, 1)    // '?'
     case 0x61: return (.add, 1)     // 'a'
+    case 0x65: return (.edit, 1)    // 'e'
     case 0x71, 0x51: return (.quit, 1) // 'q', 'Q'
+    case 0x0D, 0x0A: return (.enter, 1) // CR / LF
     default: return (.other, 1)
     }
 }
@@ -95,6 +102,10 @@ func parseUIKey(_ bytes: [UInt8]) -> (UIKey, Int) {
 ///                                    .input, inputText cleared, help closed);
 ///                                    no selected task required
 ///   .delete                       -> enter confirm mode (no mutation yet)
+///   .edit / .enter                -> open the field picker (mode .fieldPicker,
+///                                    fieldPickerIndex 0, help closed);
+///                                    requires a selected task — ignored with an
+///                                    empty list
 ///   .help                         -> toggle the help overlay
 ///   .quit                         -> quit
 ///   .escape                       -> close the help overlay
@@ -106,12 +117,25 @@ func parseUIKey(_ bytes: [UInt8]) -> (UIKey, Int) {
 ///   .quit                         -> quit
 ///   .help / movement / anything   -> ignored (selection, help, mode untouched)
 ///
+/// Field-picker mode (after .edit / .enter):
+///   .up / .down (arrows/k/j)      -> move fieldPickerIndex within [0, 1]
+///                                    (clamped)
+///   .enter                        -> emit .editTask(taskId: selected, field:
+///                                    chosen); mode -> normal, index reset to 0.
+///                                    With no selected task: cancel out.
+///   .escape / .cancel             -> mode -> normal, index reset to 0
+///   .quit                         -> quit
+///   everything else               -> ignored (selection frozen, help untouched,
+///                                    mode unchanged, intent .none)
+///
 /// count == 0: .quit still quits, .help still toggles help, .escape still
 /// closes help, .delete does nothing (no selected task); everything else is
 /// ignored. In confirm mode with count == 0 (e.g. the list shrank while
 /// confirming), .confirm falls back to cancel — there is nothing to delete.
 func reduceUIKey(_ key: UIKey, _ model: TaskUI, count: Int) -> (TaskUI, UIIntent) {
     var next = model
+    // The transient error line is cleared on every key press — pure, no timers.
+    next.transientMessage = nil
     var intent: UIIntent = .none
 
     let selectedId: Int? = count > 0 && next.selection >= 0 && next.selection < next.rows.count
@@ -123,6 +147,8 @@ func reduceUIKey(_ key: UIKey, _ model: TaskUI, count: Int) -> (TaskUI, UIIntent
         (next, intent) = reduceNormalModeKey(key, next: next, count: count, selectedId: selectedId)
     case .confirm:
         (next, intent) = reduceConfirmModeKey(key, next: next, selectedId: selectedId)
+    case .fieldPicker:
+        (next, intent) = reduceFieldPickerModeKey(key, next: next, selectedId: selectedId)
     case .input:
         // Unreachable by construction — the host routes .input mode to the
         // input parser (reduceUIInputKey). Kept total: ignore, unchanged.
@@ -169,6 +195,15 @@ private func reduceNormalModeKey(
         next.mode = .input
         next.inputText = ""
         next.showHelp = false
+    case .enter, .edit:
+        // Open the field picker (title / description). Help overlay closes —
+        // entering the picker must not draw it. Requires a selected task:
+        // with an empty list the key is ignored.
+        if selectedId != nil {
+            next.mode = .fieldPicker
+            next.fieldPickerIndex = 0
+            next.showHelp = false
+        }
     case .delete:
         if selectedId != nil { next.mode = .confirm }
     case .help:
@@ -181,6 +216,48 @@ private func reduceNormalModeKey(
     case .confirm, .cancel:
         break // not meaningful in normal mode — ignore
     case .other:
+        break
+    }
+    return (next, intent)
+}
+
+/// The two editable fields in picker order — title = index 0, description = 1.
+let fieldPickerFields: [EditField] = [.title, .description]
+
+/// Reduces a key in field-picker mode (edit flow pending). The selection is
+/// frozen for the rest of the picker; the only thing that moves is the picker
+/// index (up/down). Confirming closes the picker and emits the editTask intent;
+/// cancel closes it silently; anything else is ignored.
+private func reduceFieldPickerModeKey(
+    _ key: UIKey, next: TaskUI, selectedId: Int?
+) -> (TaskUI, UIIntent) {
+    var next = next
+    var intent: UIIntent = .none
+
+    switch key {
+    case .up:
+        next.fieldPickerIndex = max(0, next.fieldPickerIndex - 1)
+    case .down:
+        next.fieldPickerIndex = min(fieldPickerFields.count - 1, next.fieldPickerIndex + 1)
+    case .enter:
+        // Confirm → edit intent for the selected field. If the list shrank
+        // while the picker was open (no selected task), cancel out instead.
+        if let id = selectedId {
+            let field = fieldPickerFields[min(next.fieldPickerIndex, fieldPickerFields.count - 1)]
+            next.mode = .normal
+            next.fieldPickerIndex = 0
+            intent = .editTask(taskId: id, field: field)
+        } else {
+            next.mode = .normal
+            next.fieldPickerIndex = 0
+        }
+    case .escape, .cancel:
+        next.mode = .normal
+        next.fieldPickerIndex = 0
+    case .quit:
+        next.quit = true
+        intent = .quit
+    default:
         break
     }
     return (next, intent)

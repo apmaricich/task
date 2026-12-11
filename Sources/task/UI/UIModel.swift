@@ -8,6 +8,9 @@ enum UIMode: Int, Equatable {
     case confirm = 1
     /// Single-line input — the host routes keys through the input parser.
     case input = 2
+    /// Field picker for the edit flow — normal reducer routes keys; the host
+    /// suspends the TUI for $VISUAL on confirm.
+    case fieldPicker = 3
 }
 
 /// A single display row: a task plus the section it belongs to (pinned rows
@@ -103,6 +106,14 @@ struct TaskUI {
     // Input line text — in-memory only; reset when leaving input mode.
     var inputText: String = ""
 
+    // Field picker index — 0 = title, 1 = description. In-memory only; reset
+    // to 0 when the picker closes.
+    var fieldPickerIndex: Int = 0
+
+    // Transient error line in the status bar (e.g. a failed edit). In-memory
+    // only; cleared on the next key press by the reducer — no timers.
+    var transientMessage: String?
+
     // Selection/scroll/overlay state
     var selection: Int = 0
     var scrollOffset: Int = 0
@@ -165,8 +176,9 @@ struct TaskUI {
     }
 
     /// Swaps in fresh data from the store (tasks + config snapshot), keeping
-    /// all in-memory state (visibility overrides, search text, input text,
-    /// selection/scroll, overlay, quit, mode) and re-clamping the selection
+    /// all in-memory state — visibility overrides, search text, input text,
+    /// fieldPickerIndex + transientMessage (the edit flow's transient state),
+    /// selection/scroll, overlay, quit, mode — and re-clamping the selection
     /// against the new row count. Pass the fresh agentTags from the store —
     /// there is no in-memory agentTags override.
     mutating func refreshed(tasks: [Task], sortField: String, pinTags: [String], backlogTags: [String], agentTags: [String]) {
