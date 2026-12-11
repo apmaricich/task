@@ -472,6 +472,9 @@ if args["--help"] != nil {
         _ = monitor.monitorProgress(store: store, tag: tag)
         exit(0)
 
+    case "ui":
+        runTaskUI(store: store)
+
     case "view":
         handleView(store: store, args: args)
 
