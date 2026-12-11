@@ -85,8 +85,27 @@ func uiStatusBarLine(model: TaskUI, width: Int) -> String {
     }
     let hints = model.showHelp
         ? "Esc/? close   q quit"
-        : "j/k move   Space done   p pin   d delete   ? help   q quit"
+        : "j/k move   Space done   p pin   a add   d delete   ? help   q quit"
     return truncateLine("\(taskUIDim)\(hints)\(taskUIReset)", width: width)
+}
+
+/// The input line drawn in the last row of the frame when the model is in
+/// input mode: "Title: " + the typed text + a dim cursor block + a dim,
+/// left-aligned hints suffix. Truncates to `width` (never splitting an ANSI
+/// escape). When the input text normalizes to empty, a red "(title required)"
+/// hint replaces the empty prompt — honest feedback, no extra state.
+func uiInputLine(model: TaskUI, width: Int) -> String {
+    let hints = "\(taskUIDim)Enter save   Esc cancel\(taskUIReset)"
+    let cursor = "\(taskUIDim)\u{258f}\(taskUIReset)"
+    let normalized = trimAndNormalizeFieldValue(model.inputText, forField: .title)
+    let line: String
+    if normalized.isEmpty {
+        let hint = "\(taskUIRed)(title required)\(taskUIReset)"
+        line = "Title: \(hint) \(cursor)  \(hints)"
+    } else {
+        line = "Title: \(model.inputText)\(cursor)  \(hints)"
+    }
+    return truncateLine(line, width: width)
 }
 
 /// Friendly message when there is nothing to show.
@@ -211,18 +230,22 @@ func uiListViewportRows(model: TaskUI, width: Int, height: Int) -> Int {
 /// A bordered box drawn on top of the frame in the middle rows.
 func uiHelpOverlayLines(width: Int) -> [String] {
     let contents = [
-        "Key help (slice 2)",
+        "Key help (slice 3)",
         "j/k, arrows   move selection",
         "g / G         first / last row",
         "Space         toggle done",
         "p             pin / unpin",
+        "a             add: inline title prompt",
         "d             delete (inline confirm)",
         "?             toggle this help",
         "Esc           close this help",
         "q             quit",
         "",
-        "Later slices: add (3), edit (4),",
-        "search / reminders (5), polish (6)"
+        "Add flow is live (inline title prompt;",
+        "description prompt still deferred —",
+        "editable via the edit flow, slice 4).",
+        "Later: search / reminders (5),",
+        "polish (6)"
     ]
     let innerWidth = contents.map { visibleWidth($0) }.max() ?? 0
     let boxWidth = min(max(innerWidth + 4, 16), max(width, 1))
@@ -285,13 +308,17 @@ private func renderBodyLines(model: TaskUI, width: Int, height: Int, viewportRow
 func renderTaskFrame(model: TaskUI, headerCounts: ListHeaderCounts, pinCount: Int, width: Int, height: Int) -> String {
     if height < 3 || width < 4 {
         // Degenerate tiny pane — header + status bar only.
-        let status = uiStatusBarLine(model: model, width: width)
+        let status = model.mode == .input
+            ? uiInputLine(model: model, width: width)
+            : uiStatusBarLine(model: model, width: width)
         return "\(truncateLine("task ui", width: width))\r\n\(status)"
     }
 
     let header = uiHeaderLine(headerCounts: headerCounts, pinCount: pinCount, width: width)
     let separator = truncateLine(String(repeating: "-", count: width), width: width)
-    let status = uiStatusBarLine(model: model, width: width)
+    let status = model.mode == .input
+        ? uiInputLine(model: model, width: width)
+        : uiStatusBarLine(model: model, width: width)
     let viewportRows = uiListViewportRows(model: model, width: width, height: height)
     let body = renderBodyLines(model: model, width: width, height: height, viewportRows: viewportRows)
 

@@ -205,6 +205,23 @@ final class TaskUITests: XCTestCase {
         XCTAssertEqual(state.visibleTasks.map { $0.id }, [1, 2, 3, 4, 6])
     }
 
+    func testRefreshPreservesInputText() {
+        var state = fiveRowModel(selection: 1)
+        state.inputText = "draft title"
+        state.mode = .input
+
+        state.refreshed(
+            tasks: [makeTask(id: 1, createdDate: 1), makeTask(id: 2, createdDate: 2)],
+            sortField: "completed",
+            pinTags: [],
+            backlogTags: [],
+            agentTags: []
+        )
+
+        XCTAssertEqual(state.inputText, "draft title")
+        XCTAssertEqual(state.mode, .input)
+    }
+
     func testRowsReflectPinnedSectionOrdering() {
         var state = TaskUI()
         state.sortField = "id"

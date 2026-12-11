@@ -76,7 +76,7 @@ final class ParseUIKeyTests: XCTestCase {
     }
 
     func testOtherByteIsOther() {
-        let (key, consumed) = parseUIKey([0x61])
+        let (key, consumed) = parseUIKey([0x21])
         XCTAssertEqual(key, .other)
         XCTAssertEqual(consumed, 1)
     }
@@ -128,6 +128,14 @@ final class ParseUIKeyTests: XCTestCase {
     func testCIsCancel() {
         let (key, consumed) = parseUIKey([0x63])
         XCTAssertEqual(key, .cancel)
+        XCTAssertEqual(consumed, 1)
+    }
+
+    // Slice 3 — the add key.
+
+    func testAIsAdd() {
+        let (key, consumed) = parseUIKey([0x61])
+        XCTAssertEqual(key, .add)
         XCTAssertEqual(consumed, 1)
     }
 }
@@ -367,6 +375,44 @@ final class ReduceUIKeyTests: XCTestCase {
         state.tasks = [makeTask(id: 1, createdDate: 1)]
         state.selection = 4
         let (_, intent) = reduceUIKey(.confirm, state, count: 5)
+        XCTAssertEqual(intent, .none)
+    }
+
+    // Slice 3 — the add key enters input mode.
+
+    func testAddEntersInputModeAndClosesHelp() {
+        var state = model(selection: 2, showHelp: true)
+        state.inputText = "stale draft"
+        let (after, intent) = reduceUIKey(.add, state, count: 5)
+        XCTAssertEqual(after.mode, .input)
+        XCTAssertEqual(after.inputText, "")
+        XCTAssertFalse(after.showHelp)
+        XCTAssertEqual(intent, .none)
+    }
+
+    func testAddWorksWithEmptyList() {
+        // Adding is the point — it does not require a selected task.
+        let (after, intent) = reduceUIKey(.add, model(selection: 0), count: 0)
+        XCTAssertEqual(after.mode, .input)
+        XCTAssertEqual(after.inputText, "")
+        XCTAssertEqual(intent, .none)
+    }
+
+    func testNormalModeAddDoesNotMoveSelection() {
+        let (after, _) = reduceUIKey(.add, model(selection: 3), count: 5)
+        XCTAssertEqual(after.selection, 3)
+    }
+
+    func testInputModeIsIgnoredByNormalReducer() {
+        // The host never calls the normal reducer in input mode (it routes to
+        // reduceUIInputKey), but the reducer stays total: nothing is consumed.
+        var state = model(selection: 1)
+        state.mode = .input
+        state.inputText = "draft"
+        let (after, intent) = reduceUIKey(.quit, state, count: 5)
+        XCTAssertEqual(after.inputText, "draft")
+        XCTAssertEqual(after.mode, .input)
+        XCTAssertEqual(after.quit, false)
         XCTAssertEqual(intent, .none)
     }
 }

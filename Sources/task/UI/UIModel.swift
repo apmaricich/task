@@ -6,6 +6,8 @@ enum UIMode: Int, Equatable {
     case normal = 0
     /// Delete is pending confirmation — no mutation happens until the user confirms.
     case confirm = 1
+    /// Single-line input — the host routes keys through the input parser.
+    case input = 2
 }
 
 /// A single display row: a task plus the section it belongs to (pinned rows
@@ -98,6 +100,9 @@ struct TaskUI {
     // Search filter — unused in slice 1; kept for slice 5.
     var searchText: String = ""
 
+    // Input line text — in-memory only; reset when leaving input mode.
+    var inputText: String = ""
+
     // Selection/scroll/overlay state
     var selection: Int = 0
     var scrollOffset: Int = 0
@@ -160,10 +165,10 @@ struct TaskUI {
     }
 
     /// Swaps in fresh data from the store (tasks + config snapshot), keeping
-    /// all in-memory state (visibility overrides, search text, selection/scroll,
-    /// overlay, quit, mode) and re-clamping the selection against the new row
-    /// count. Pass the fresh agentTags from the store — there is no in-memory
-    /// agentTags override.
+    /// all in-memory state (visibility overrides, search text, input text,
+    /// selection/scroll, overlay, quit, mode) and re-clamping the selection
+    /// against the new row count. Pass the fresh agentTags from the store —
+    /// there is no in-memory agentTags override.
     mutating func refreshed(tasks: [Task], sortField: String, pinTags: [String], backlogTags: [String], agentTags: [String]) {
         self.tasks = tasks
         self.sortField = sortField

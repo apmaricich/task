@@ -93,6 +93,56 @@ final class UIActionMutationsTests: XCTestCase {
         XCTAssertFalse(store.delete(id: 999))
     }
 
+    // MARK: - Add (a → inline title prompt → Enter)
+
+    func testAddCreatesTaskWithNormalizedTitle() {
+        // The input reducer normalizes before the host calls store.add — same
+        // path the host takes, at store level.
+        let title = trimAndNormalizeFieldValue("  ship   slice 3  ", forField: .title)
+        let added = store.add(title: title, description: "")
+
+        XCTAssertEqual(title, "ship slice 3")
+        let stored = store.getTask(id: added.id)
+        XCTAssertNotNil(stored)
+        XCTAssertEqual(stored?.title, "ship slice 3")
+        XCTAssertEqual(stored?.description, "")
+        XCTAssertFalse(stored?.completed ?? true)
+    }
+
+    func testAddUsesNextId() {
+        store.add(title: "First", description: "")
+        let added = store.add(title: "Second", description: "")
+
+        XCTAssertEqual(added.id, 2)
+        XCTAssertEqual(store.list().count, 2)
+    }
+
+    func testAddedTaskIsVisibleAfterReloadAndSelectable() {
+        store.add(title: "First", description: "")
+        let added = store.add(title: "Second", description: "")
+
+        // Mirror the host's refresh path: a fresh TaskUI built from the same
+        // store (what applyUIIntent + reloadFromStore do after add).
+        var model = TaskUI()
+        model.refreshed(
+            tasks: store.list(),
+            sortField: store.getSortField(),
+            pinTags: store.getPinTags(),
+            backlogTags: store.getBacklogTags(),
+            agentTags: store.getAgentTags()
+        )
+
+        // The added task is in the row list, and the host can select it by
+        // setting selection to its row index (what applyUIIntent does).
+        let index = model.rows.firstIndex(where: { $0.task.id == added.id })
+        XCTAssertNotNil(index)
+        if let index = index {
+            model.selection = index
+            XCTAssertEqual(model.selectedTask?.id, added.id)
+            XCTAssertEqual(model.selectedTask?.title, "Second")
+        }
+    }
+
     // MARK: - Detail lookups (getTask) after mutations
 
     func testGetTaskReflectsMutations() {

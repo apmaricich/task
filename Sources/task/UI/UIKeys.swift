@@ -17,6 +17,7 @@ enum UIKey: Int, Equatable {
     case delete = 10
     case confirm = 11
     case cancel = 12
+    case add = 13
 }
 // swiftlint:enable identifier_name
 
@@ -28,6 +29,7 @@ enum UIIntent: Equatable {
     case toggleDone(taskId: Int)
     case togglePin(taskId: Int)
     case deleteTask(taskId: Int)
+    case addTask(title: String)
     case quit
 }
 
@@ -45,6 +47,7 @@ enum UIIntent: Equatable {
 ///   n / N / c / C    -> .cancel
 ///   ?                -> .help
 ///   q / Q            -> .quit
+///   a                -> .add
 ///   ESC alone        -> .escape (1 byte)
 ///   anything else    -> .other (1 byte)
 func parseUIKey(_ bytes: [UInt8]) -> (UIKey, Int) {
@@ -71,6 +74,7 @@ func parseUIKey(_ bytes: [UInt8]) -> (UIKey, Int) {
     case 0x79, 0x59: return (.confirm, 1) // 'y', 'Y'
     case 0x6E, 0x4E, 0x63, 0x43: return (.cancel, 1) // 'n', 'N', 'c', 'C'
     case 0x3F: return (.help, 1)    // '?'
+    case 0x61: return (.add, 1)     // 'a'
     case 0x71, 0x51: return (.quit, 1) // 'q', 'Q'
     default: return (.other, 1)
     }
@@ -87,6 +91,9 @@ func parseUIKey(_ bytes: [UInt8]) -> (UIKey, Int) {
 ///                                    when pinTags are configured (otherwise
 ///                                    the store would print an error and the
 ///                                    host would silently swallow it)
+///   .add                          -> open the inline title prompt (mode
+///                                    .input, inputText cleared, help closed);
+///                                    no selected task required
 ///   .delete                       -> enter confirm mode (no mutation yet)
 ///   .help                         -> toggle the help overlay
 ///   .quit                         -> quit
@@ -116,6 +123,10 @@ func reduceUIKey(_ key: UIKey, _ model: TaskUI, count: Int) -> (TaskUI, UIIntent
         (next, intent) = reduceNormalModeKey(key, next: next, count: count, selectedId: selectedId)
     case .confirm:
         (next, intent) = reduceConfirmModeKey(key, next: next, selectedId: selectedId)
+    case .input:
+        // Unreachable by construction — the host routes .input mode to the
+        // input parser (reduceUIInputKey). Kept total: ignore, unchanged.
+        (next, intent) = (next, .none)
     }
 
     // Clamp against the passed count, including when count == 0 (selection
@@ -151,6 +162,13 @@ private func reduceNormalModeKey(
         if let id = selectedId { intent = .toggleDone(taskId: id) }
     case .pin:
         if let id = selectedId, !next.pinTags.isEmpty { intent = .togglePin(taskId: id) }
+    case .add:
+        // Open the inline title prompt. Help overlay closes — entering input
+        // must not draw it. Requires no selected task: adding is the point,
+        // even with an empty list.
+        next.mode = .input
+        next.inputText = ""
+        next.showHelp = false
     case .delete:
         if selectedId != nil { next.mode = .confirm }
     case .help:

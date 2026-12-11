@@ -189,6 +189,11 @@ final class UIStatusBarTests: XCTestCase {
         XCTAssertTrue(bar.contains("q quit"))
     }
 
+    func testNormalHintsMentionAdd() {
+        let bar = uiStatusBarLine(model: model(), width: 100)
+        XCTAssertTrue(bar.contains("a add"))
+    }
+
     func testConfirmModeShowsDeletePrompt() {
         let state = model(selection: 0, mode: .confirm)
         let bar = uiStatusBarLine(model: state, width: 100)
@@ -215,6 +220,13 @@ final class UIHelpOverlayTests: XCTestCase {
         XCTAssertTrue(joined.contains("q"))
     }
 
+    func testOverlayDocumentsAddKey() {
+        let lines = uiHelpOverlayLines(width: 60)
+        let joined = lines.joined(separator: "\n")
+        XCTAssertTrue(joined.contains("a"))
+        XCTAssertTrue(joined.contains("add: inline title prompt"))
+    }
+
     func testHelpOverlayReplacesMiddleRows() {
         let state = model(showHelp: true)
         let rendered = frame(state, width: 100, height: 24)
@@ -237,5 +249,128 @@ final class UIHelpOverlayTests: XCTestCase {
         // drawn even if the borders fall off (the slice-1 convention).
         XCTAssertEqual(lines.count, 12)
         XCTAssertTrue(lines.contains { $0.contains("Space") })
+    }
+}
+
+// MARK: - Input line (slice 3)
+
+final class UIInputLineTests: XCTestCase {
+    private func inputState(inputText: String, mode: UIMode = .input) -> TaskUI {
+        var state = model(tasks: [detailTask()], selection: 0)
+        state.mode = mode
+        state.inputText = inputText
+        return state
+    }
+
+    func testLineRendersPromptTextAndCursor() {
+        let line = uiInputLine(model: inputState(inputText: "ship slice 3"), width: 80)
+
+        XCTAssertTrue(line.contains("Title: "), "expected the prompt: \(line)")
+        XCTAssertTrue(line.contains("ship slice 3"), "expected typed text: \(line)")
+        XCTAssertTrue(line.contains("\u{258f}"), "expected the cursor block: \(line)")
+    }
+
+    func testLineShowsEnterSaveAndCancelHints() {
+        let line = uiInputLine(model: inputState(inputText: "x"), width: 80)
+
+        XCTAssertTrue(line.contains("Enter save"))
+        XCTAssertTrue(line.contains("Esc cancel"))
+    }
+
+    func testEmptyTitleShowsTitleRequiredHint() {
+        let line = uiInputLine(model: inputState(inputText: ""), width: 80)
+
+        XCTAssertTrue(line.contains("(title required)"))
+    }
+
+    func testWhitespaceOnlyTitleShowsTitleRequiredHint() {
+        let line = uiInputLine(model: inputState(inputText: "   \n  "), width: 80)
+
+        XCTAssertTrue(line.contains("(title required)"))
+    }
+
+    func testTypedTitleSuppressesTheRequiredHint() {
+        let line = uiInputLine(model: inputState(inputText: "real title"), width: 80)
+
+        XCTAssertFalse(line.contains("(title required)"))
+    }
+
+    func testLineTruncatesToWidth() {
+        let line = uiInputLine(model: inputState(inputText: String(repeating: "x", count: 200)), width: 40)
+
+        XCTAssertLessThanOrEqual(visibleWidth(line), 40)
+    }
+
+    func testLineNeverSplitsAnAnsiEscapeWhenTruncating() {
+        // The cursor and hints embed escape sequences; a narrow width must cut
+        // the line without splitting one.
+        let line = uiInputLine(model: inputState(inputText: "xxxx"), width: 24)
+
+        XCTAssertLessThanOrEqual(visibleWidth(line), 24)
+        // A dangling CSI escape would appear as an ESC with no final byte.
+        XCTAssertFalse(line.hasSuffix("\u{1b}"), "truncation left a dangling ESC: \(line)")
+    }
+}
+
+// MARK: - Input mode frame (slice 3)
+
+final class UIInputModeFrameTests: XCTestCase {
+    func testInputModeFrameUsesInputLineAsStatusBar() {
+        var state = model()
+        state.mode = .input
+        state.inputText = "ship"
+
+        let rendered = frame(state, width: 100, height: 12)
+        let lines = rendered.components(separatedBy: "\r\n")
+
+        XCTAssertEqual(lines.count, 12)
+        let statusLine = lines.last!
+        XCTAssertTrue(statusLine.contains("Title: "), "expected the input line as the last row: \(statusLine)")
+        XCTAssertFalse(statusLine.contains("Space done"), "normal hints must not show in input mode")
+    }
+
+    func testInputModeFrameKeepsHeaderAndDivider() {
+        var state = model()
+        state.mode = .input
+        state.inputText = "ship"
+
+        let rendered = frame(state, width: 100, height: 12)
+        let lines = rendered.components(separatedBy: "\r\n")
+
+        XCTAssertTrue(lines[0].contains("task ui"))
+        XCTAssertTrue(lines[1].contains("-"))
+    }
+
+    func testInputModeEmptyListStillRendersFrame() {
+        var state = model(tasks: [])
+        state.mode = .input
+        state.inputText = "x"
+
+        let rendered = frame(state, width: 80, height: 10)
+        let lines = rendered.components(separatedBy: "\r\n")
+
+        XCTAssertEqual(lines.count, 10)
+        XCTAssertTrue(rendered.contains("No tasks yet."), "empty state still renders in input mode")
+        XCTAssertTrue(lines.last!.contains("Title: "), "the input line is always visible")
+    }
+
+    func testInputModeFrameStaysExactHeight() {
+        var state = model(tasks: (1...5).map { detailTask(id: $0) }, selection: 4)
+        state.mode = .input
+        state.inputText = "x"
+
+        let rendered = frame(state, width: 140, height: 20)
+
+        XCTAssertEqual(rendered.components(separatedBy: "\r\n").count, 20)
+    }
+
+    func testInputModeConfirmStylePromptIsNotShown() {
+        // The confirm prompt and the input line never coexist.
+        var state = model(selection: 0, mode: .input)
+        state.inputText = "x"
+
+        let rendered = frame(state, width: 100, height: 12)
+
+        XCTAssertFalse(rendered.contains("Delete task #1?"))
     }
 }

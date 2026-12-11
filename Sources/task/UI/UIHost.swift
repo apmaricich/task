@@ -68,6 +68,60 @@ private func readUIKey() -> UIKey? {
     return parseUIKey([0x1B] + Array(bytes[0..<count])).0
 }
 
+/// Reads one key in input mode (UTF-8-aware). Mirrors readUIKey's raw-mode
+/// discipline, but: multi-byte UTF-8 sequences are polled for their full
+/// length (same poll pattern as ESC handling) before parsing, so a decoded
+/// key is always a whole character — never a truncated sequence. ESC handling
+/// is unchanged in shape: poll briefly for the remainder, else treat ESC alone.
+private func readUIInputKey() -> UIInputKey? {
+    var pointer = pollfd(fd: STDIN_FILENO, events: Int16(POLLIN), revents: 0)
+    guard poll(&pointer, 1, Int32(uiPollMilliseconds)) > 0 && (pointer.revents & Int16(POLLIN)) != 0 else {
+        return nil
+    }
+
+    var first = UInt8(0)
+    guard read(STDIN_FILENO, &first, 1) == 1 else { return nil }
+
+    if first == 0x1B { // ESC — same pattern as readUIKey
+        var sequence = pollfd(fd: STDIN_FILENO, events: Int16(POLLIN), revents: 0)
+        guard poll(&sequence, 1, Int32(uiPollMilliseconds)) > 0 && (sequence.revents & Int16(POLLIN)) != 0 else {
+            return parseUIInputKey([0x1B]).0 // ESC alone
+        }
+
+        var bytes = [UInt8](repeating: 0, count: 3)
+        var count = 0
+        for _ in 0..<3 {
+            var next = pollfd(fd: STDIN_FILENO, events: Int16(POLLIN), revents: 0)
+            guard poll(&next, 1, Int32(0)) > 0 && (next.revents & Int16(POLLIN)) != 0 else { break }
+            var byte = UInt8(0)
+            guard read(STDIN_FILENO, &byte, 1) == 1 else { break }
+            bytes[count] = byte
+            count += 1
+        }
+        return parseUIInputKey([0x1B] + Array(bytes[0..<count])).0
+    }
+
+    if first >= 0xC0 {
+        // Multi-byte UTF-8: poll briefly for the first continuation byte
+        // (same pattern as ESC), then read the rest non-blockingly.
+        let length = utf8SequenceLength(lead: first)
+        var bytes = [first]
+        var expect = 1
+        while expect < length {
+            var next = pollfd(fd: STDIN_FILENO, events: Int16(POLLIN), revents: 0)
+            let timeout = expect == 1 ? Int32(uiPollMilliseconds) : Int32(0)
+            guard poll(&next, 1, timeout) > 0 && (next.revents & Int16(POLLIN)) != 0 else { break }
+            var byte = UInt8(0)
+            guard read(STDIN_FILENO, &byte, 1) == 1 else { break }
+            bytes.append(byte)
+            expect += 1
+        }
+        return parseUIInputKey(bytes).0
+    }
+
+    return parseUIInputKey([first]).0
+}
+
 private func initialTaskUI(store: TaskStore) -> TaskUI {
     TaskUI(
         tasks: store.list(),
@@ -133,7 +187,16 @@ func runTaskUI(store: TaskStore) {
     render(force: true)
 
     while !model.quit {
-        if let key = readUIKey() {
+        if model.mode == .input {
+            // Input mode: the key stream is parsed with the INPUT parser, so
+            // 'q'/'Q'/'a' type as characters, Escape cancels (not "quit"), and
+            // Enter submits. No navigation key fires.
+            if let key = readUIInputKey() {
+                let (reduced, intent) = reduceUIInputKey(key, model)
+                model = reduced
+                applyUIIntent(intent, store: store, model: &model)
+            }
+        } else if let key = readUIKey() {
             let (reduced, intent) = reduceUIKey(key, model, count: model.count)
             model = reduced
             applyUIIntent(intent, store: store, model: &model)
@@ -180,5 +243,15 @@ private func applyUIIntent(_ intent: UIIntent, store: TaskStore, model: inout Ta
     case .deleteTask(let id):
         _ = store.delete(id: id)
         reloadFromStore(store: store, model: &model)
+    case .addTask(let title):
+        // Description is intentionally empty — the optional description
+        // prompt is deferred to a later slice (editable via the edit flow).
+        let added = store.add(title: title, description: "")
+        reloadFromStore(store: store, model: &model)
+        // Select the newly added task when it is visible — it may be hidden
+        // by visibility filters (backlog/completed), never crash then.
+        if let index = model.rows.firstIndex(where: { $0.task.id == added.id }) {
+            model.selection = index
+        }
     }
 }
