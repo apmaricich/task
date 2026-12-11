@@ -1,0 +1,129 @@
+import XCTest
+@testable import task
+
+/// Store-backed mutation paths — the same TaskStore the TUI host uses (the
+/// host performs store.done / store.pinTask / store.delete after the key
+/// reducer returns the matching intent). Mirrors the temp-file pattern used
+/// by taskTests.swift.
+final class UIActionMutationsTests: XCTestCase {
+    var store: TaskStore!
+    var testFilePath: String!
+
+    override func setUp() {
+        super.setUp()
+        testFilePath = NSTemporaryDirectory() + "ui_actions_\(UUID().uuidString).json"
+        store = TaskStore(filePath: testFilePath)
+    }
+
+    override func tearDown() {
+        super.tearDown()
+        if FileManager.default.fileExists(atPath: testFilePath) {
+            try? FileManager.default.removeItem(atPath: testFilePath)
+        }
+        let lock = testFilePath + ".lock"
+        if FileManager.default.fileExists(atPath: lock) {
+            try? FileManager.default.removeItem(atPath: lock)
+        }
+    }
+
+    // MARK: - Toggle done (Space)
+
+    func testDoneTogglesCompletionAndPersists() {
+        let task = store.add(title: "Ship it", description: "desc")
+
+        XCTAssertTrue(store.done(id: task.id))
+        var stored = store.getTask(id: task.id)
+        XCTAssertNotNil(stored)
+        XCTAssertTrue(stored?.completed ?? false)
+        XCTAssertNotNil(stored?.completedDate)
+
+        // Toggle back off.
+        XCTAssertTrue(store.done(id: task.id))
+        stored = store.getTask(id: task.id)
+        XCTAssertFalse(stored?.completed ?? true)
+        XCTAssertNil(stored?.completedDate)
+    }
+
+    func testDoneOnMissingTaskReturnsFalse() {
+        XCTAssertFalse(store.done(id: 999))
+    }
+
+    // MARK: - Pin (p)
+
+    func testPinTogglesFirstConfiguredPinTag() {
+        let task = store.add(title: "Pin me", description: "")
+        store.setConfigTags("pinTags", tags: ["#important", "#urgent"])
+
+        XCTAssertTrue(store.pinTask(id: task.id))
+        var stored = store.getTask(id: task.id)
+        XCTAssertTrue(stored?.tags.contains("#important") ?? false)
+        // Only the first pin tag is toggled — the second is left alone.
+        XCTAssertFalse(stored?.tags.contains("#urgent") ?? true)
+
+        // Toggle back off.
+        XCTAssertTrue(store.pinTask(id: task.id))
+        stored = store.getTask(id: task.id)
+        XCTAssertFalse(stored?.tags.contains("#important") ?? true)
+    }
+
+    func testPinWithNoConfiguredPinTagsFails() {
+        let task = store.add(title: "Pin me", description: "")
+
+        XCTAssertFalse(store.pinTask(id: task.id))
+        XCTAssertTrue(store.getTask(id: task.id)?.tags.isEmpty ?? false)
+    }
+
+    // MARK: - Delete (d + y)
+
+    func testDeleteRemovesTaskAndShrinksList() {
+        let task = store.add(title: "Delete me", description: "")
+        store.add(title: "Keep me", description: "")
+
+        XCTAssertEqual(store.list().count, 2)
+
+        XCTAssertTrue(store.delete(id: task.id))
+
+        let remaining = store.list()
+        XCTAssertEqual(remaining.count, 1)
+        XCTAssertEqual(remaining.first?.title, "Keep me")
+        XCTAssertNil(store.getTask(id: task.id))
+    }
+
+    func testDeleteMissingTaskReturnsFalse() {
+        XCTAssertFalse(store.delete(id: 999))
+    }
+
+    // MARK: - Detail lookups (getTask) after mutations
+
+    func testGetTaskReflectsMutations() {
+        store.setConfigTags("pinTags", tags: ["#important"])
+        let task = store.add(title: "Detail task", description: "body", tags: ["#working"])
+
+        XCTAssertTrue(store.done(id: task.id))
+        XCTAssertTrue(store.pinTask(id: task.id))
+
+        let stored = store.getTask(id: task.id)
+        XCTAssertNotNil(stored)
+        XCTAssertTrue(stored?.completed ?? false)
+        XCTAssertEqual(stored?.title, "Detail task")
+        XCTAssertEqual(stored?.description, "body")
+        XCTAssertTrue(stored?.tags.contains("#working") ?? false)
+        XCTAssertTrue(stored?.tags.contains("#important") ?? false)
+    }
+
+    // MARK: - Visible list after mutations (what the host re-renders)
+
+    func testVisibleListReflectsMutations() {
+        let task = store.add(title: "Visible", description: "")
+        XCTAssertEqual(store.list().count, 1)
+
+        XCTAssertTrue(store.done(id: task.id))
+
+        // list() (the host's reload path) still contains the completed task —
+        // it is hidden only by the cli's showCompleted rules, not by the store.
+        XCTAssertTrue(store.list().contains { $0.id == task.id && $0.completed })
+
+        XCTAssertTrue(store.delete(id: task.id))
+        XCTAssertTrue(store.list().isEmpty)
+    }
+}

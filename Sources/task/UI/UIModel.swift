@@ -4,6 +4,8 @@ import Foundation
 
 enum UIMode: Int, Equatable {
     case normal = 0
+    /// Delete is pending confirmation — no mutation happens until the user confirms.
+    case confirm = 1
 }
 
 /// A single display row: a task plus the section it belongs to (pinned rows
@@ -87,6 +89,7 @@ struct TaskUI {
     var sortField: String = "completed"
     var pinTags: [String] = []
     var backlogTags: [String] = []
+    var agentTags: [String] = []
 
     // In-memory visibility overrides (default from the store's config)
     var showBacklog: Bool = false
@@ -116,6 +119,12 @@ struct TaskUI {
     }
 
     var count: Int { rows.count }
+
+    /// The selected row's task, or nil when the list is empty. Pure.
+    var selectedTask: Task? {
+        guard selection >= 0, selection < rows.count else { return nil }
+        return rows[selection].task
+    }
 
     /// Clamp the selection into [0, count). Empty list keeps it at 0.
     mutating func clampSelection() {
@@ -150,14 +159,17 @@ struct TaskUI {
         return Array(all[start..<end])
     }
 
-    /// Swaps in fresh data from the store, keeping all in-memory state
-    /// (visibility overrides, search text, selection/scroll, overlay, quit)
-    /// and re-clamping the selection against the new row count.
-    mutating func refreshed(tasks: [Task], sortField: String, pinTags: [String], backlogTags: [String]) {
+    /// Swaps in fresh data from the store (tasks + config snapshot), keeping
+    /// all in-memory state (visibility overrides, search text, selection/scroll,
+    /// overlay, quit, mode) and re-clamping the selection against the new row
+    /// count. Pass the fresh agentTags from the store — there is no in-memory
+    /// agentTags override.
+    mutating func refreshed(tasks: [Task], sortField: String, pinTags: [String], backlogTags: [String], agentTags: [String]) {
         self.tasks = tasks
         self.sortField = sortField
         self.pinTags = pinTags
         self.backlogTags = backlogTags
+        self.agentTags = agentTags
         clampSelection()
     }
 }

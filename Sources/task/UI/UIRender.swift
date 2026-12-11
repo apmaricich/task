@@ -1,6 +1,6 @@
 import Foundation
 
-// MARK: - Pure Render Helpers (Slice 1)
+// MARK: - Pure Render Helpers (Slice 1/2)
 
 // Same colors the CLI uses (Display.swift / main.swift).
 let taskUIYellow = "\u{1b}[38;5;208m"
@@ -9,6 +9,25 @@ let taskUIRed = "\u{1b}[38;5;167m"
 let taskUIDim = "\u{1b}[2m"
 let taskUIReset = "\u{1b}[0m"
 let taskUIEllipsis = "\u{2026}"
+// The CLI's agent-tag highlight: green ">" indicator + orange title.
+let uiAgentGreen = "\u{1b}[32m"
+let uiAgentOrange = "\u{1b}[38;5;208m"
+
+/// Wide-layout threshold (design §4): >= this width, the frame splits into a
+/// list column on the left and a detail pane on the right.
+let uiWideLayoutThreshold = 100
+
+/// Gutter between the list column and the detail pane (design §4: 2 cols).
+let uiGutterWidth = 2
+
+/// The list column width in the wide layout (~44% of the pane, at least 40).
+func uiListColumnWidth(totalWidth: Int) -> Int {
+    max(40, Int(Double(totalWidth) * 0.44))
+}
+
+func isWideLayout(width: Int) -> Bool {
+    width >= uiWideLayoutThreshold
+}
 
 /// Truncates a line to `maxWidth` visible columns, preferring to cut at the
 /// last space and adding a trailing ellipsis. Never splits an ANSI escape.
@@ -17,6 +36,13 @@ func truncateLine(_ line: String, width: Int) -> String {
     if visibleWidth(line) <= width { return line }
     let (head, _) = splitVisible(line, maxWidth: width - 1)
     return head + taskUIEllipsis
+}
+
+/// Pads `line` on the right with spaces so its visible width is exactly `width`.
+func padRight(_ line: String, width: Int) -> String {
+    let pad = width - visibleWidth(line)
+    guard pad > 0 else { return line }
+    return line + String(repeating: " ", count: pad)
 }
 
 /// "Tasks: (uncompleted, completed) *<pin> b<hiddenBacklog>" — same shape and
@@ -46,12 +72,20 @@ func uiHeaderLine(headerCounts: ListHeaderCounts, pinCount: Int, width: Int) -> 
     return truncateLine(title + String(repeating: " ", count: gap) + counts, width: width)
 }
 
-/// The status bar at the bottom — key hints, reflecting whether the help
-/// overlay is up.
-func uiStatusBarLine(showHelp: Bool, width: Int) -> String {
-    let hints = showHelp
+/// The status bar at the bottom — hints for the current mode: the honest
+/// hints for this slice (move / done / pin / delete / help / quit) in normal
+/// mode, or the confirm prompt in confirm mode.
+func uiStatusBarLine(model: TaskUI, width: Int) -> String {
+    if model.mode == .confirm {
+        if let task = model.selectedTask {
+            let prompt = "Delete task #\(task.id)?  y confirm / Esc cancel"
+            return truncateLine("\(taskUIRed)\(prompt)\(taskUIReset)", width: width)
+        }
+        return truncateLine("\(taskUIRed)Delete task?  y confirm / Esc cancel\(taskUIReset)", width: width)
+    }
+    let hints = model.showHelp
         ? "Esc/? close   q quit"
-        : "j/k move   g/G top/bottom   ? help   q quit"
+        : "j/k move   Space done   p pin   d delete   ? help   q quit"
     return truncateLine("\(taskUIDim)\(hints)\(taskUIReset)", width: width)
 }
 
@@ -78,18 +112,116 @@ func uiRowLine(row: UIRow, selected: Bool, width: Int) -> String {
     return truncateLine(line, width: width)
 }
 
+// MARK: - Detail Pane (Slice 2)
+
+/// Word-wraps `text` into lines of at most `maxWidth` visible columns.
+/// Mirrors the CLI's wrapping (split on words, never break inside a word —
+/// an over-long word still overflows, same as the CLI).
+func wrapDetailLines(_ text: String, maxWidth: Int) -> [String] {
+    guard maxWidth > 0 else { return [] }
+    let words = text.split(separator: " ", omittingEmptySubsequences: false).map { String($0) }
+    var lines: [String] = []
+    var current = ""
+    for word in words {
+        if current.isEmpty {
+            current = word
+        } else if visibleWidth(current) + 1 + visibleWidth(word) <= maxWidth {
+            current = current + " " + word
+        } else {
+            lines.append(current)
+            current = word
+        }
+    }
+    if !current.isEmpty { lines.append(current) }
+    return lines
+}
+
+/// The detail pane for one task, as lines (pure). Mirrors the CLI's
+/// displayTaskDetail structure: title line (with status marker and the CLI's
+/// orange agent-tag coloring), blank line, tags line, wrapped description
+/// (or a placeholder when empty), blank line, then C/U/D date lines.
+func uiDetailLines(task: Task, agentTags: [String], width: Int) -> [String] {
+    guard width > 0 else { return [] }
+
+    var lines: [String] = []
+    let isAgent = !agentTags.isEmpty && task.tags.contains(where: { agentTags.contains($0) })
+
+    // Title line: "#<id>  <title>" on the left, status marker right-aligned.
+    let status = task.completed ? "[x]" : "[ ]"
+    let titleContent = isAgent
+        ? "\(uiAgentGreen)> \(uiAgentOrange)\(task.title)\(taskUIReset)"
+        : task.title
+    let left = "#\(task.id)  \(titleContent)"
+    let leftWidth = width - visibleWidth(status) - 2
+    let truncatedLeft = truncateLine(left, width: max(1, leftWidth))
+    let gap = max(2, width - visibleWidth(truncatedLeft) - visibleWidth(status))
+    lines.append(truncatedLeft + String(repeating: " ", count: gap) + status)
+
+    lines.append("")
+
+    if !task.tags.isEmpty {
+        lines.append("Tags:" + formatTaskTags(tags: task.tags, tagDisplayLimit: 0))
+    }
+
+    let description = task.description.isEmpty ? "(no description)" : task.description
+    let descriptionLines = wrapDetailLines(description, maxWidth: max(1, width - 2))
+    for line in descriptionLines {
+        let content = task.description.isEmpty
+            ? "\(taskUIDim)\(line)\(taskUIReset)"
+            : line
+        lines.append("  " + content)
+    }
+
+    lines.append("")
+
+    let created = formatDate(task.createdDate)
+    let updated = task.updatedDate != nil ? formatDate(task.updatedDate!) : "N/A"
+    let completed = task.completedDate != nil ? formatDate(task.completedDate!) : "N/A"
+    lines.append("  C: \(created)")
+    lines.append("  U: \(updated)")
+    lines.append("  D: \(completed)")
+
+    return lines
+}
+
+/// The detail lines for the current selection — empty when there is nothing
+/// to show. The single source of truth used by both the scroll-window math
+/// (the host) and the frame renderer, so the list window always matches what
+/// is drawn.
+func uiDetailBlock(model: TaskUI, width: Int) -> [String] {
+    guard let task = model.selectedTask else { return [] }
+    return uiDetailLines(task: task, agentTags: model.agentTags, width: width)
+}
+
+/// The number of list rows drawn: the pane body height in the wide layout,
+/// or the body height minus the inline detail block (leaving at least one
+/// list row) in the narrow layout. Both the host (scroll-window clamping)
+/// and the renderer call this, so they can never disagree.
+func uiListViewportRows(model: TaskUI, width: Int, height: Int) -> Int {
+    guard height >= 3, width >= 4 else { return max(0, height - 3) }
+    if isWideLayout(width: width) {
+        return max(0, height - 3)
+    }
+    let detail = uiDetailBlock(model: model, width: width)
+    let budget = max(0, height - 3 - 1) // leave at least one list row
+    let detailCount = min(detail.count, budget)
+    return max(1, height - 3 - detailCount)
+}
+
 /// A bordered box drawn on top of the frame in the middle rows.
 func uiHelpOverlayLines(width: Int) -> [String] {
     let contents = [
-        "Key help (slice 1)",
+        "Key help (slice 2)",
         "j/k, arrows   move selection",
         "g / G         first / last row",
+        "Space         toggle done",
+        "p             pin / unpin",
+        "d             delete (inline confirm)",
         "?             toggle this help",
         "Esc           close this help",
         "q             quit",
         "",
-        "Later slices: done / pin / delete (2),",
-        "add (3), edit via $VISUAL (4),",
+        "Later slices: add (3), edit (4),",
         "search / reminders (5), polish (6)"
     ]
     let innerWidth = contents.map { visibleWidth($0) }.max() ?? 0
@@ -105,44 +237,74 @@ func uiHelpOverlayLines(width: Int) -> [String] {
     return [left + top] + body.map { left + $0 } + [left + bottom]
 }
 
-/// Builds the full-screen frame: header, divider, the selected window of rows
-/// (or the empty state), and a status bar — exactly `height` lines. When the
-/// help overlay is open, the middle rows are replaced with a key-help box.
-func renderTaskFrame(model: TaskUI, headerCounts: ListHeaderCounts, pinCount: Int, width: Int, height: Int) -> String {
-    let lines: [String]
+/// Builds the list-column lines for the current window (or the empty-state
+/// line when there is nothing to show).
+private func uiListLines(model: TaskUI, width: Int, viewportRows: Int) -> [String] {
+    if model.rows.isEmpty {
+        return [uiEmptyStateLine(model: model, width: width)]
+    }
+    return model.visibleRows(viewportRows: viewportRows).enumerated().map { offset, row in
+        let absoluteIndex = model.scrollOffset + offset
+        return uiRowLine(row: row, selected: absoluteIndex == model.selection, width: width)
+    }
+}
 
+/// The body rows of the frame: the list column plus the detail pane, either
+/// side-by-side (wide) or stacked (narrow).
+private func renderBodyLines(model: TaskUI, width: Int, height: Int, viewportRows: Int) -> [String] {
+    if isWideLayout(width: width) {
+        let listWidth = uiListColumnWidth(totalWidth: width)
+        let detailWidth = width - listWidth - uiGutterWidth
+        let list = uiListLines(model: model, width: listWidth, viewportRows: viewportRows)
+        let detail = uiDetailBlock(model: model, width: detailWidth)
+        var lines: [String] = []
+        for rowIndex in 0..<viewportRows {
+            let left = padRight(rowIndex < list.count ? list[rowIndex] : "", width: listWidth)
+            let right = rowIndex < detail.count ? padRight(detail[rowIndex], width: detailWidth) : ""
+            lines.append(truncateLine(left + String(repeating: " ", count: uiGutterWidth) + right, width: width))
+        }
+        return lines
+    }
+
+    let detailAll = uiDetailBlock(model: model, width: width)
+    let budget = max(0, height - 3 - 1) // at least one list row
+    let detailLines = Array(detailAll.prefix(budget))
+    let list = uiListLines(model: model, width: width, viewportRows: viewportRows)
+    var lines: [String] = []
+    for rowIndex in 0..<viewportRows {
+        lines.append(rowIndex < list.count ? list[rowIndex] : "")
+    }
+    lines.append(contentsOf: detailLines)
+    return lines
+}
+
+/// Builds the full-screen frame: header, divider, the selected window of rows
+/// with the detail pane (right column in wide layout, block below the list in
+/// narrow), and a status bar — exactly `height` lines. When the help overlay
+/// is open, the middle rows are replaced with a key-help box.
+func renderTaskFrame(model: TaskUI, headerCounts: ListHeaderCounts, pinCount: Int, width: Int, height: Int) -> String {
     if height < 3 || width < 4 {
         // Degenerate tiny pane — header + status bar only.
-        let status = uiStatusBarLine(showHelp: model.showHelp, width: width)
+        let status = uiStatusBarLine(model: model, width: width)
         return "\(truncateLine("task ui", width: width))\r\n\(status)"
     }
 
     let header = uiHeaderLine(headerCounts: headerCounts, pinCount: pinCount, width: width)
     let separator = truncateLine(String(repeating: "-", count: width), width: width)
-    let viewportRows = height - 3
-    let status = uiStatusBarLine(showHelp: model.showHelp, width: width)
+    let status = uiStatusBarLine(model: model, width: width)
+    let viewportRows = uiListViewportRows(model: model, width: width, height: height)
+    let body = renderBodyLines(model: model, width: width, height: height, viewportRows: viewportRows)
 
-    var rows: [String]
-    if model.rows.isEmpty {
-        rows = [uiEmptyStateLine(model: model, width: width)]
-    } else {
-        let visible = model.visibleRows(viewportRows: viewportRows)
-        rows = visible.enumerated().map { offset, row in
-            let absoluteIndex = model.scrollOffset + offset
-            return uiRowLine(row: row, selected: absoluteIndex == model.selection, width: width)
-        }
-    }
-    // Pad to the full body height so the status bar lands on the last line.
-    while rows.count < viewportRows {
-        rows.append("")
-    }
-    if rows.count > viewportRows {
-        rows = Array(rows.prefix(viewportRows))
-    }
+    var final = [header, separator] + body
+    final.append(status)
 
-    lines = [header, separator] + rows + [status]
-
-    var final = lines
+    // Pad or truncate to exactly `height` lines; the overlay replaces middle rows.
+    while final.count < height {
+        final.append("")
+    }
+    if final.count > height {
+        final = Array(final.prefix(height))
+    }
     if model.showHelp {
         let overlay = uiHelpOverlayLines(width: width)
         let start = max(1, (height - overlay.count) / 2)

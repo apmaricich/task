@@ -126,7 +126,8 @@ final class TaskUITests: XCTestCase {
             tasks: [makeTask(id: 1, createdDate: 1), makeTask(id: 2, createdDate: 2)],
             sortField: "completed",
             pinTags: [],
-            backlogTags: []
+            backlogTags: [],
+            agentTags: []
         )
 
         XCTAssertEqual(state.count, 2)
@@ -194,7 +195,8 @@ final class TaskUITests: XCTestCase {
             ],
             sortField: "completed",
             pinTags: [],
-            backlogTags: []
+            backlogTags: [],
+            agentTags: []
         )
 
         XCTAssertEqual(state.selection, 3)

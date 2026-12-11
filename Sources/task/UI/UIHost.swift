@@ -74,6 +74,7 @@ private func initialTaskUI(store: TaskStore) -> TaskUI {
         sortField: store.getSortField(),
         pinTags: store.getPinTags(),
         backlogTags: store.getBacklogTags(),
+        agentTags: store.getAgentTags(),
         showBacklog: store.getShowBacklog(),
         showCompleted: store.getShowCompleted()
     )
@@ -81,7 +82,7 @@ private func initialTaskUI(store: TaskStore) -> TaskUI {
 
 private func makeFrame(_ model: inout TaskUI) -> String {
     let (width, height) = realTerminalSize()
-    let viewportRows = max(0, height - 3)
+    let viewportRows = uiListViewportRows(model: model, width: width, height: height)
     model.ensureSelectionVisible(viewportRows: viewportRows)
     let headerCounts = computeListHeader(tasks: model.tasks, backlogTags: model.backlogTags, showBacklog: model.showBacklog)
     let pinCount = model.rows.filter { $0.pinned }.count
@@ -133,19 +134,51 @@ func runTaskUI(store: TaskStore) {
 
     while !model.quit {
         if let key = readUIKey() {
-            model = reduceUIKey(key, model, count: model.count)
+            let (reduced, intent) = reduceUIKey(key, model, count: model.count)
+            model = reduced
+            applyUIIntent(intent, store: store, model: &model)
         }
 
         if Date().timeIntervalSince(lastRefresh) >= uiRefreshInterval {
-            model.refreshed(
-                tasks: store.list(),
-                sortField: store.getSortField(),
-                pinTags: store.getPinTags(),
-                backlogTags: store.getBacklogTags()
-            )
+            reloadFromStore(store: store, model: &model)
             lastRefresh = Date()
         }
 
         render()
+    }
+}
+
+/// Reloads the model from the store, keeping all in-memory state (visibility
+/// overrides, search text, selection/scroll, overlay, mode). Used by the
+/// post-mutation reload in applyUIIntent and directly for the periodic refresh
+/// in the main loop.
+private func reloadFromStore(store: TaskStore, model: inout TaskUI) {
+    model.refreshed(
+        tasks: store.list(),
+        sortField: store.getSortField(),
+        pinTags: store.getPinTags(),
+        backlogTags: store.getBacklogTags(),
+        agentTags: store.getAgentTags()
+    )
+}
+
+/// Applies the intent the reducer returned: performs the store mutation (if
+/// any) and reloads the model from the store. The pure core stays pure; this
+/// is the only place intents touch the store.
+private func applyUIIntent(_ intent: UIIntent, store: TaskStore, model: inout TaskUI) {
+    switch intent {
+    case .none:
+        return
+    case .quit:
+        return // model.quit is already set by the reducer — the loop exits
+    case .toggleDone(let id):
+        _ = store.done(id: id)
+        reloadFromStore(store: store, model: &model)
+    case .togglePin(let id):
+        _ = store.pinTask(id: id)
+        reloadFromStore(store: store, model: &model)
+    case .deleteTask(let id):
+        _ = store.delete(id: id)
+        reloadFromStore(store: store, model: &model)
     }
 }

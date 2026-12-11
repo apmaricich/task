@@ -86,96 +86,293 @@ final class ParseUIKeyTests: XCTestCase {
         XCTAssertEqual(key, .other)
         XCTAssertEqual(consumed, 0)
     }
+
+    // Slice 2 keys
+
+    func testSpaceIsSpace() {
+        let (key, consumed) = parseUIKey([0x20])
+        XCTAssertEqual(key, .space)
+        XCTAssertEqual(consumed, 1)
+    }
+
+    func testPIsPin() {
+        let (key, consumed) = parseUIKey([0x70])
+        XCTAssertEqual(key, .pin)
+        XCTAssertEqual(consumed, 1)
+    }
+
+    func testDIsDelete() {
+        let (key, consumed) = parseUIKey([0x64])
+        XCTAssertEqual(key, .delete)
+        XCTAssertEqual(consumed, 1)
+    }
+
+    func testYIsConfirm() {
+        let (key, consumed) = parseUIKey([0x79])
+        XCTAssertEqual(key, .confirm)
+        XCTAssertEqual(consumed, 1)
+    }
+
+    func testCapitalYIsConfirm() {
+        let (key, consumed) = parseUIKey([0x59])
+        XCTAssertEqual(key, .confirm)
+        XCTAssertEqual(consumed, 1)
+    }
+
+    func testNIsCancel() {
+        let (key, consumed) = parseUIKey([0x6E])
+        XCTAssertEqual(key, .cancel)
+        XCTAssertEqual(consumed, 1)
+    }
+
+    func testCIsCancel() {
+        let (key, consumed) = parseUIKey([0x63])
+        XCTAssertEqual(key, .cancel)
+        XCTAssertEqual(consumed, 1)
+    }
 }
 
 final class ReduceUIKeyTests: XCTestCase {
+    // Five tasks in id order; selection indexes into the (unsorted, unpinned) rows.
     private func model(selection: Int = 0, showHelp: Bool = false) -> TaskUI {
         var state = TaskUI()
+        state.tasks = (1...5).map { makeTask(id: $0, createdDate: Double($0)) }
         state.selection = selection
         state.showHelp = showHelp
         return state
     }
 
-    private func selectionAfter(_ key: UIKey, count: Int, model: TaskUI) -> Int {
-        reduceUIKey(key, model, count: count).selection
+    // Reduces and returns the model alone (completion-style helper).
+    private func reduced(_ key: UIKey, count: Int, model: TaskUI) -> TaskUI {
+        reduceUIKey(key, model, count: count).0
     }
 
+    // Slice 1 behavior — selection movement.
+
     func testDownMovesOneDown() {
-        XCTAssertEqual(selectionAfter(.down, count: 5, model: model(selection: 2)), 3)
+        XCTAssertEqual(reduced(.down, count: 5, model: model(selection: 2)).selection, 3)
     }
 
     func testDownIsClampedAtBottom() {
-        XCTAssertEqual(selectionAfter(.down, count: 5, model: model(selection: 4)), 4)
+        XCTAssertEqual(reduced(.down, count: 5, model: model(selection: 4)).selection, 4)
     }
 
     func testUpMovesOneUp() {
-        XCTAssertEqual(selectionAfter(.up, count: 5, model: model(selection: 2)), 1)
+        XCTAssertEqual(reduced(.up, count: 5, model: model(selection: 2)).selection, 1)
     }
 
     func testUpIsClampedAtTop() {
-        XCTAssertEqual(selectionAfter(.up, count: 5, model: model(selection: 0)), 0)
+        XCTAssertEqual(reduced(.up, count: 5, model: model(selection: 0)).selection, 0)
     }
 
     func testGJumpsToFirst() {
-        XCTAssertEqual(selectionAfter(.top, count: 5, model: model(selection: 3)), 0)
+        XCTAssertEqual(reduced(.top, count: 5, model: model(selection: 3)).selection, 0)
     }
 
-    func testGJumpsToLast() {
-        XCTAssertEqual(selectionAfter(.bottom, count: 5, model: model(selection: 3)), 4)
+    func testCapitalGJumpsToLast() {
+        XCTAssertEqual(reduced(.bottom, count: 5, model: model(selection: 3)).selection, 4)
     }
 
     func testHelpTogglesOverlay() {
         var state = model()
-        state = reduceUIKey(.help, state, count: 5)
+        state = reduceUIKey(.help, state, count: 5).0
         XCTAssertTrue(state.showHelp)
-        state = reduceUIKey(.help, state, count: 5)
+        state = reduceUIKey(.help, state, count: 5).0
         XCTAssertFalse(state.showHelp)
     }
 
     func testQuitMarksQuit() {
-        let state = reduceUIKey(.quit, model(), count: 5)
+        let (state, intent) = reduceUIKey(.quit, model(), count: 5)
         XCTAssertTrue(state.quit)
+        XCTAssertEqual(intent, .quit)
     }
 
     func testEscapeClosesHelp() {
-        let state = reduceUIKey(.escape, model(showHelp: true), count: 5)
+        let (state, _) = reduceUIKey(.escape, model(showHelp: true), count: 5)
         XCTAssertFalse(state.showHelp)
     }
 
     func testEscapeKeepsClosedHelp() {
-        let state = reduceUIKey(.escape, model(), count: 5)
+        let (state, _) = reduceUIKey(.escape, model(), count: 5)
         XCTAssertFalse(state.showHelp)
     }
 
     func testOtherKeysAreIgnored() {
         let before = model(selection: 2, showHelp: false)
-        let state = reduceUIKey(.other, before, count: 5)
+        let (state, intent) = reduceUIKey(.other, before, count: 5)
         XCTAssertEqual(state.selection, 2)
         XCTAssertFalse(state.showHelp)
         XCTAssertFalse(state.quit)
+        XCTAssertEqual(intent, .none)
     }
 
     func testCountZeroStaysZero() {
-        XCTAssertEqual(selectionAfter(.down, count: 0, model: model(selection: 4)), 0)
-        XCTAssertEqual(selectionAfter(.up, count: 0, model: model(selection: 4)), 0)
-        XCTAssertEqual(selectionAfter(.top, count: 0, model: model(selection: 4)), 0)
-        XCTAssertEqual(selectionAfter(.bottom, count: 0, model: model(selection: 4)), 0)
+        XCTAssertEqual(reduced(.down, count: 0, model: model(selection: 4)).selection, 0)
+        XCTAssertEqual(reduced(.up, count: 0, model: model(selection: 4)).selection, 0)
+        XCTAssertEqual(reduced(.top, count: 0, model: model(selection: 4)).selection, 0)
+        XCTAssertEqual(reduced(.bottom, count: 0, model: model(selection: 4)).selection, 0)
     }
 
     func testQuitStillWorksWhenCountIsZero() {
-        let state = reduceUIKey(.quit, model(selection: 4), count: 0)
+        let (state, intent) = reduceUIKey(.quit, model(selection: 4), count: 0)
         XCTAssertTrue(state.quit)
+        XCTAssertEqual(intent, .quit)
     }
 
     func testHelpStillTogglesWhenCountIsZero() {
-        var state = reduceUIKey(.help, model(), count: 0)
+        var state = reduceUIKey(.help, model(), count: 0).0
         XCTAssertTrue(state.showHelp)
-        state = reduceUIKey(.help, state, count: 0)
+        state = reduceUIKey(.help, state, count: 0).0
         XCTAssertFalse(state.showHelp)
     }
 
     func testSelectionIsClampedAfterListShrinks() {
         // Selection 4, then the list shrinks to 2 rows — selection clamped.
-        XCTAssertEqual(selectionAfter(.down, count: 2, model: model(selection: 4)), 1)
+        XCTAssertEqual(reduced(.down, count: 2, model: model(selection: 4)).selection, 1)
     }
+
+    // Slice 2 — normal mode actions.
+
+    func testSpaceEmitsToggleDoneWithSelectedId() {
+        let (state, intent) = reduceUIKey(.space, model(selection: 1), count: 5)
+        XCTAssertEqual(intent, .toggleDone(taskId: 2))
+        XCTAssertEqual(state.selection, 1)
+        XCTAssertEqual(state.mode, .normal)
+    }
+
+    func testPinWithNoConfiguredPinTagsEmitsNone() {
+        // The fixture builds a TaskUI with tasks but no pinTags — the pin key
+        // must not emit an intent (and must not touch the store) in that case.
+        let before = model(selection: 3)
+        XCTAssertTrue(before.pinTags.isEmpty, "fixture must have no pinTags")
+        let (state, intent) = reduceUIKey(.pin, before, count: 5)
+        XCTAssertEqual(intent, .none)
+        XCTAssertEqual(state.selection, 3)
+        XCTAssertEqual(state.mode, .normal)
+    }
+
+    func testPinWithConfiguredPinTagsEmitsTogglePin() {
+        var state = model(selection: 3)
+        state.pinTags = ["#important", "#urgent"]
+        let (after, intent) = reduceUIKey(.pin, state, count: 5)
+        XCTAssertEqual(intent, .togglePin(taskId: 4))
+        XCTAssertEqual(after.selection, 3)
+        XCTAssertEqual(after.mode, .normal)
+    }
+
+    func testDeleteEntersConfirmModeWithNoIntent() {
+        let (state, intent) = reduceUIKey(.delete, model(selection: 2, showHelp: true), count: 5)
+        XCTAssertEqual(state.mode, .confirm)
+        XCTAssertEqual(intent, .none)
+        // Entering confirm must not disturb the help overlay or the selection.
+        XCTAssertTrue(state.showHelp)
+        XCTAssertEqual(state.selection, 2)
+    }
+
+    func testEmptyListSpaceEmitsNoIntent() {
+        let (_, intent) = reduceUIKey(.space, model(selection: 0), count: 0)
+        XCTAssertEqual(intent, .none)
+    }
+
+    func testEmptyListPinEmitsNoIntent() {
+        let (_, intent) = reduceUIKey(.pin, model(selection: 0), count: 0)
+        XCTAssertEqual(intent, .none)
+    }
+
+    func testEmptyListDeleteDoesNothing() {
+        let (state, intent) = reduceUIKey(.delete, model(selection: 0), count: 0)
+        XCTAssertEqual(state.mode, .normal)
+        XCTAssertEqual(intent, .none)
+    }
+
+    // Slice 2 — confirm mode.
+
+    private func confirmingModel(selection: Int = 1) -> TaskUI {
+        var state = model(selection: selection)
+        state.mode = .confirm
+        return state
+    }
+
+    func testConfirmYDeletesSelectedTaskAndReturnsToNormal() {
+        let (state, intent) = reduceUIKey(.confirm, confirmingModel(selection: 2), count: 5)
+        XCTAssertEqual(intent, .deleteTask(taskId: 3))
+        XCTAssertEqual(state.mode, .normal)
+    }
+
+    func testConfirmEscCancelsToNormal() {
+        let (state, intent) = reduceUIKey(.escape, confirmingModel(), count: 5)
+        XCTAssertEqual(state.mode, .normal)
+        XCTAssertEqual(intent, .none)
+    }
+
+    func testConfirmCancelCancelsToNormal() {
+        let (state, intent) = reduceUIKey(.cancel, confirmingModel(), count: 5)
+        XCTAssertEqual(state.mode, .normal)
+        XCTAssertEqual(intent, .none)
+    }
+
+    func testConfirmQuits() {
+        let (state, intent) = reduceUIKey(.quit, confirmingModel(), count: 5)
+        XCTAssertTrue(state.quit)
+        XCTAssertEqual(intent, .quit)
+    }
+
+    func testConfirmingKeepsSelectionPut() {
+        let (state, _) = reduceUIKey(.down, confirmingModel(selection: 2), count: 5)
+        XCTAssertEqual(state.selection, 2)
+        XCTAssertEqual(state.mode, .confirm)
+    }
+
+    func testConfirmingIgnoresHelp() {
+        // ? while confirming is ignored — help stays untouched.
+        var state = confirmingModel()
+        state.showHelp = true
+        let (after, intent) = reduceUIKey(.help, state, count: 5)
+        XCTAssertEqual(after.mode, .confirm)
+        XCTAssertTrue(after.showHelp)
+        XCTAssertEqual(intent, .none)
+    }
+
+    func testConfirmingIgnoresSpaceAndPin() {
+        let (state, _) = reduceUIKey(.space, confirmingModel(), count: 5)
+        XCTAssertEqual(state.mode, .confirm)
+        let (pinState, pinIntent) = reduceUIKey(.pin, confirmingModel(), count: 5)
+        XCTAssertEqual(pinState.mode, .confirm)
+        XCTAssertEqual(pinIntent, .none)
+    }
+
+    func testConfirmEmptyListFallsBackToCancel() {
+        // List shrank while confirming: nothing to delete — back to normal.
+        var state = confirmingModel()
+        state.tasks = []
+        let (after, intent) = reduceUIKey(.confirm, state, count: 0)
+        XCTAssertEqual(after.mode, .normal)
+        XCTAssertEqual(intent, .none)
+    }
+
+    func testConfirmCancelInEmptyListReturnsToNormal() {
+        // Confirm mode + empty list: cancel still returns to normal.
+        var state = confirmingModel()
+        state.tasks = []
+        let (after, intent) = reduceUIKey(.cancel, state, count: 0)
+        XCTAssertEqual(after.mode, .normal)
+        XCTAssertEqual(intent, .none)
+    }
+
+    func testConfirmDeletesNothingForStaleSelection() {
+        // Confirmation targets the row the cursor points at — a stale selection
+        // from an earlier count is clamped by the caller, but the reducer never
+        // derives an id past the end of the rows.
+        var state = confirmingModel()
+        state.tasks = [makeTask(id: 1, createdDate: 1)]
+        state.selection = 4
+        let (_, intent) = reduceUIKey(.confirm, state, count: 5)
+        XCTAssertEqual(intent, .none)
+    }
+}
+
+// Local helper mirroring the model tests (kept private to this file).
+private func makeTask(id: Int, createdDate: Double = 0) -> Task {
+    let task = Task(id: id, title: "title-\(id)", description: "")
+    return task
 }
