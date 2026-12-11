@@ -12,3 +12,5 @@ deploy.sh
 *.swp
 *.swo
 dashboard.yaml
+tasks.json.lock
+tasks.json.corrupt-*

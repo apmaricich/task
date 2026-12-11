@@ -2667,3 +2667,247 @@ final class EditorLaunchTests: XCTestCase {
         XCTAssertTrue(FileManager.default.fileExists(atPath: markerPath))
     }
 }
+
+// MARK: - Store Error Handling Tests
+
+final class TaskStoreErrorHandlingTests: XCTestCase {
+    private var dirsToClean: [String] = []
+
+    override func tearDown() {
+        super.tearDown()
+        for path in dirsToClean {
+            try? FileManager.default.removeItem(atPath: path)
+        }
+        dirsToClean.removeAll()
+    }
+
+    private func makeTempDir(_ prefix: String) -> String {
+        let dir = NSTemporaryDirectory() + "store_errors_\(prefix)_\(UUID().uuidString)"
+        try? FileManager.default.createDirectory(atPath: dir, withIntermediateDirectories: true)
+        dirsToClean.append(dir)
+        return dir
+    }
+
+    func testLoadStoreThrowsOnCorruptFileAndBacksUpOriginal() {
+        let dir = makeTempDir("corrupt")
+        let filePath = dir + "/tasks.json"
+        let garbage = "this is not json at all {{{"
+        try? garbage.write(to: URL(fileURLWithPath: filePath), atomically: true, encoding: .utf8)
+
+        let store = TaskStore(filePath: filePath)
+        do {
+            _ = try store.loadStore()
+            XCTFail("expected loadStore to throw on a corrupt file")
+        } catch let error as TaskStoreError {
+            guard case .corruptStore(let backupPath) = error else {
+                return XCTFail("expected .corruptStore, got \(error)")
+            }
+            // Backup exists in the SAME directory, with the ISO-ish suffix
+            XCTAssertTrue(FileManager.default.fileExists(atPath: backupPath))
+            XCTAssertTrue(backupPath.hasPrefix(dir), "backup should live in the same directory: \(backupPath)")
+            let basename = (backupPath as NSString).lastPathComponent
+            XCTAssertTrue(basename.hasPrefix("tasks.json.corrupt-"), "unexpected backup name: \(basename)")
+            let timestamp = basename.components(separatedBy: ".corrupt-").last ?? ""
+            XCTAssertEqual(timestamp.count, 15, "expected yyyyMMdd-HHmmss (15 chars): \(timestamp)")
+            XCTAssertTrue(timestamp.allSatisfy { $0.isNumber || $0 == "-" })
+            // The error message includes the backup path
+            XCTAssertTrue("\(error)".contains(backupPath))
+            // Original file still holds the EXACT original garbage bytes
+            let original = try? Data(contentsOf: URL(fileURLWithPath: filePath))
+            XCTAssertEqual(original, garbage.data(using: .utf8))
+            // Backup holds the exact original bytes too
+            let backup = try? Data(contentsOf: URL(fileURLWithPath: backupPath))
+            XCTAssertEqual(backup, original)
+        } catch {
+            XCTFail("unexpected error: \(error)")
+        }
+    }
+
+    func testLoadStoreReusesBackupFromSameSecondSecondCall() {
+        let dir = makeTempDir("reuse")
+        let filePath = dir + "/tasks.json"
+        let garbage = "this is not json at all {{{"
+        try? garbage.write(to: URL(fileURLWithPath: filePath), atomically: true, encoding: .utf8)
+
+        let store = TaskStore(filePath: filePath)
+        var backupPaths: [String] = []
+        for _ in 0..<2 {
+            do {
+                _ = try store.loadStore()
+                XCTFail("expected loadStore to throw on a corrupt file")
+            } catch let error as TaskStoreError {
+                guard case .corruptStore(let backupPath) = error else {
+                    return XCTFail("expected .corruptStore, got \(error)")
+                }
+                backupPaths.append(backupPath)
+            } catch {
+                return XCTFail("unexpected error: \(error)")
+            }
+        }
+
+        XCTAssertEqual(backupPaths.count, 2, "both calls should throw")
+        XCTAssertEqual(backupPaths[0], backupPaths[1], "same-second call should reuse the existing backup")
+
+        // Only one backup file exists in the directory
+        let backupFiles = (try? FileManager.default.contentsOfDirectory(atPath: dir))?.filter { $0.contains(".corrupt-") } ?? []
+        XCTAssertEqual(backupFiles, [(backupPaths[0] as NSString).lastPathComponent])
+
+        // Original file still holds the exact original garbage bytes; backup is byte-identical
+        let original = try? Data(contentsOf: URL(fileURLWithPath: filePath))
+        XCTAssertEqual(original, garbage.data(using: .utf8))
+        let backup = try? Data(contentsOf: URL(fileURLWithPath: backupPaths[0]))
+        XCTAssertEqual(backup, original)
+    }
+
+    func testLoadStoreThrowsOnNonObjectJSON() {
+        let dir = makeTempDir("nonobject")
+        let filePath = dir + "/tasks.json"
+        // Valid JSON, but not an object (an array)
+        try? "[1, 2, 3]".write(to: URL(fileURLWithPath: filePath), atomically: true, encoding: .utf8)
+
+        let store = TaskStore(filePath: filePath)
+        do {
+            _ = try store.loadStore()
+            XCTFail("expected loadStore to throw on non-object JSON")
+        } catch let error as TaskStoreError {
+            guard case .corruptStore(let backupPath) = error else {
+                return XCTFail("expected .corruptStore, got \(error)")
+            }
+            XCTAssertTrue(FileManager.default.fileExists(atPath: backupPath))
+            XCTAssertEqual(try? String(contentsOfFile: backupPath, encoding: .utf8), "[1, 2, 3]")
+        } catch {
+            XCTFail("unexpected error: \(error)")
+        }
+    }
+
+    func testLoadStoreThrowsOnEmptyFile() {
+        let dir = makeTempDir("empty")
+        let filePath = dir + "/tasks.json"
+        try? Data().write(to: URL(fileURLWithPath: filePath))
+
+        let store = TaskStore(filePath: filePath)
+        do {
+            _ = try store.loadStore()
+            XCTFail("expected loadStore to throw on an empty file")
+        } catch let error as TaskStoreError {
+            guard case .corruptStore(let backupPath) = error else {
+                return XCTFail("expected .corruptStore, got \(error)")
+            }
+            XCTAssertTrue(FileManager.default.fileExists(atPath: backupPath))
+        } catch {
+            XCTFail("unexpected error: \(error)")
+        }
+    }
+
+    func testLoadStoreMissingFileReturnsDefaultStore() throws {
+        let store = TaskStore(filePath: makeTempDir("missing") + "/tasks.json")
+        let loaded = try store.loadStore()
+        XCTAssertNotNil(loaded["tasks"] as? [[String: Any]])
+        XCTAssertTrue((loaded["tasks"] as? [[String: Any]])?.isEmpty ?? false)
+        XCTAssertEqual((loaded["config"] as? [String: Any])?["sort"] as? String, "completed")
+        XCTAssertNotNil(loaded["reminders"] as? [[String: Any]])
+        XCTAssertTrue((loaded["reminders"] as? [[String: Any]])?.isEmpty ?? false)
+    }
+
+    func testSaveStoreThrowsWhenParentDirectoryMissing() {
+        // Parent directory does not exist: the write must fail and throw.
+        let missingDir = NSTemporaryDirectory() + "store_errors_no_parent_\(UUID().uuidString)"
+        let filePath = missingDir + "/tasks.json"
+        let store = TaskStore(filePath: filePath)
+
+        do {
+            try store.saveStore(["tasks": []])
+            XCTFail("expected saveStore to throw when the parent directory is missing")
+        } catch let error as TaskStoreError {
+            guard case .saveFailed = error else {
+                return XCTFail("expected .saveFailed, got \(error)")
+            }
+            XCTAssertTrue("\(error)".contains("failed to save tasks store"))
+        } catch {
+            XCTFail("unexpected error: \(error)")
+        }
+
+        // The CLI error path is exercised by the add(...)-family mutation via
+        // saveOrExit(), which can't be tested in-process (exit() terminates the
+        // process). The primitive is what it calls, so it is the failure case
+        // verified here; the public mutation surfaces it via storeOrExit/saveOrExit.
+    }
+
+    func testSaveStoreThrowsOnEncodingFailure() {
+        // A JSON-unencodable value (a non-Any-supported type) must throw
+        // saveFailed rather than print-and-continue.
+        let dir = makeTempDir("encoding")
+        let filePath = dir + "/tasks.json"
+        let store = TaskStore(filePath: filePath)
+
+        class Unencodable: CustomStringConvertible {
+            var description: String { return "x" }
+        }
+        let badStore: [String: Any] = ["tasks": [Unencodable()]]
+
+        do {
+            try store.saveStore(badStore)
+            XCTFail("expected saveStore to throw on an unencodable store")
+        } catch let error as TaskStoreError {
+            guard case .saveFailed = error else {
+                return XCTFail("expected .saveFailed, got \(error)")
+            }
+        } catch {
+            XCTFail("unexpected error: \(error)")
+        }
+    }
+}
+
+// MARK: - Concurrency Tests
+
+/// Mutating TaskStore methods take an exclusive lock on the sidecar
+/// `<filePath>.lock` file, so N store instances (one per CLI invocation, like
+/// separate processes) lose no updates when they mutate the same store file.
+final class TaskStoreConcurrencyTests: XCTestCase {
+    private var testDir = ""
+    private var testFilePath = ""
+
+    override func setUp() {
+        super.setUp()
+        testDir = NSTemporaryDirectory() + "task_concurrency_" + UUID().uuidString
+        try? FileManager.default.createDirectory(atPath: testDir, withIntermediateDirectories: true)
+        testFilePath = testDir + "/tasks.json"
+    }
+
+    override func tearDown() {
+        super.tearDown()
+        if !testDir.isEmpty, testDir.hasPrefix(NSTemporaryDirectory()) {
+            try? FileManager.default.removeItem(atPath: testDir)
+        }
+        testDir = ""
+        testFilePath = ""
+    }
+
+    func testConcurrentAddsLoseNoUpdates() {
+        let workerCount = 4
+        let addsPerWorker = 5
+        let filePath = testFilePath
+        let group = DispatchGroup()
+
+        for workerIndex in 0..<workerCount {
+            group.enter()
+            DispatchQueue.global().async {
+                // Each worker gets its own TaskStore instance, matching how a
+                // separate CLI invocation would view the store.
+                let store = TaskStore(filePath: filePath)
+                for index in 0..<addsPerWorker {
+                    store.add(title: "task-\(workerIndex)-\(index)", description: "worker \(workerIndex)")
+                }
+                group.leave()
+            }
+        }
+
+        group.wait()
+
+        let store = TaskStore(filePath: filePath)
+        let tasks = store.list()
+        XCTAssertEqual(tasks.count, workerCount * addsPerWorker)
+        XCTAssertEqual(Set(tasks.map { $0.id }).count, workerCount * addsPerWorker, "duplicate task ids suggest lost updates")
+        XCTAssertEqual(Set(tasks.map { $0.title }).count, workerCount * addsPerWorker, "missing tasks suggest lost updates")
+    }
+}
