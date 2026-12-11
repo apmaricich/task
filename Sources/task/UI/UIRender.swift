@@ -79,17 +79,29 @@ func uiHeaderLine(headerCounts: ListHeaderCounts, pinCount: Int, width: Int, sea
     return truncateLine(title + String(repeating: " ", count: gap) + counts, width: width)
 }
 
+/// Width threshold between the full and compact hint sets. At or above this
+/// width the status bar shows every key with its verb (the ~121-col string);
+/// below it the status bar shows the compact set instead, so the tail of the
+/// hints (help / quit) survives narrow panes.
+let uiFullHintsWidthThreshold = 100
+
 /// The honest normal-mode key hints: every key that actually does something,
-/// in a fixed order. The whole string is truncated at the call site (the
-/// hints are dimmed) — nothing in it is hidden or faked.
-func uiNormalModeHints() -> String {
-    "j/k move   Enter edit   Space done   p pin   a add   d delete   / search   r reminders   B/C visibility   ? help   q quit"
+/// in a fixed order. At width >= uiFullHintsWidthThreshold the full wording
+/// is used; below it a compact single-letter set — every key still listed,
+/// just with the verbs dropped (the compact form is ~47 cols, so it survives
+/// narrow panes). The whole string is truncated at the call site (the hints
+/// are dimmed) — nothing in it is hidden or faked.
+func uiNormalModeHints(width: Int) -> String {
+    if width >= uiFullHintsWidthThreshold {
+        return "j/k move   Enter edit   Space done   p pin   a add   d delete   / search   r reminders   B/C visibility   ? help   q quit"
+    }
+    return "j/k   Enter   Space   p   a   d   /   r   ?   q"
 }
 
-/// The status bar at the bottom — hints for the current mode: the honest
-/// hints for this slice (move / edit / done / pin / add / delete / search /
-/// reminders / B/C visibility / help / quit) in normal mode, or the confirm
-/// prompt in confirm mode.
+/// The status bar at the bottom — the honest hints for the current mode:
+/// the full or compact normal-mode hint set (width-aware) in normal mode, the
+/// confirm prompt in confirm mode, or the close hints while the help overlay
+/// is open. A transient error line replaces all of these.
 func uiStatusBarLine(model: TaskUI, width: Int) -> String {
     // A transient error line (e.g. a failed edit) replaces the status bar
     // hints, in normal mode and in confirm mode alike — red, truncated.
@@ -105,7 +117,7 @@ func uiStatusBarLine(model: TaskUI, width: Int) -> String {
     }
     let hints = model.showHelp
         ? "Esc/? close   q quit"
-        : uiNormalModeHints()
+        : uiNormalModeHints(width: width)
     return truncateLine("\(taskUIDim)\(hints)\(taskUIReset)", width: width)
 }
 
@@ -322,10 +334,11 @@ func uiListViewportRows(model: TaskUI, width: Int, height: Int) -> Int {
 /// A bordered box drawn on top of the frame's BODY rows. It is drawn over the
 /// list + the detail block only — the header, divider, the reminders panel
 /// and the status bar stay visible around it. When `searchActive` is true an
-/// extra honest row shows the Esc shortcut that is currently useful.
+/// extra honest row shows the Esc shortcut that is currently useful. The
+/// table is the whole copy: no slice-status footer.
 func uiHelpOverlayLines(width: Int, searchActive: Bool = false) -> [String] {
     var contents = [
-        "Key help (slice 5)",
+        "Key help",
         "j/k, arrows   move selection",
         "g / G         first / last row",
         "Enter / e     edit the selected task",
@@ -345,13 +358,6 @@ func uiHelpOverlayLines(width: Int, searchActive: Bool = false) -> [String] {
         let insertIndex = contents.firstIndex(of: "q             quit") ?? contents.count
         contents.insert("Esc           clear the active search filter", at: insertIndex)
     }
-    contents += [
-        "",
-        "Search / reminders / Esc-clear are live",
-        "Edit flow is live (Enter / e → field",
-        "picker → temp file + $VISUAL).",
-        "Remaining: polish (6)"
-    ]
     let innerWidth = contents.map { visibleWidth($0) }.max() ?? 0
     let boxWidth = min(max(innerWidth + 4, 16), max(width, 1))
     let leftPad = max(0, (width - boxWidth) / 2)
@@ -464,6 +470,11 @@ func renderTaskFrame(model: TaskUI, headerCounts: ListHeaderCounts, pinCount: In
         let bodyEnd = 2 + bodyBudget
         let bodyRegion = max(0, bodyEnd - bodyStart)
         let start = bodyStart + max(0, (bodyRegion - overlay.count) / 2)
+        // The body region is cleared first — the box sits alone in the region,
+        // no list rows or detail lines bleed around it.
+        for row in bodyStart..<bodyEnd where row < final.count {
+            final[row] = ""
+        }
         for (lineIndex, line) in overlay.enumerated() {
             let row = start + lineIndex
             if row >= bodyStart && row < bodyEnd {

@@ -1,5 +1,8 @@
 # task ui — Full-Screen TUI Design
 
+**Status: shipped (all 6 slices).** This note is the design record; see git history for the shipped
+implementation. For usage, see the README's "Full-screen TUI" section.
+
 Brainstorm artifact for #112 ("brainstorm task-ui", #discussion #pin). This note is the design
 output of that brainstorm; implementation tasks follow design approval.
 
@@ -263,19 +266,29 @@ Each slice is independently shippable and testable; each ends with `swift build`
 1. **Scaffold + list view + navigation.** New `task ui` subcommand; raw-mode/alt-screen lifecycle;
    pure UIModel (visible rows, selection, scroll window); UIKeys; full-screen render of the list
    with a status bar and key hints. No mutations yet. *Testable:* pure row/selection/reducer tests.
+   **✅ Shipped** — list view + navigation (j/k, g/G) on a real TaskStore; no mutations.
 2. **Detail pane + actions.** Right-pane detail render; `Space` (done), `p` (pin), `d` with
    inline confirm. Mutations go through TaskStore; store reloaded per action. *Testable:*
    row-builder and mode tests; mutation paths exercised through a real TaskStore in the
    confirmation/delete tests.
+   **✅ Shipped** — detail pane (wide) + inline detail (narrow); done/pin/delete with inline confirm.
 3. **Add flow.** `a` → inline title input → `store.add` → reload/redraw. Optional description
    deferred (editable afterwards via `e`). *Testable:* input-reducer tests.
+   **✅ Shipped** — title-only inline prompt; description deferred (editable afterwards via `e`).
 4. **Edit flow via `$VISUAL`.** `e` → field picker → suspend/spawn/resume/read-back → `store.update`.
    Reuse `Editor.swift`; add the spawn-seam split. *Testable:* as §8.
+   **✅ Shipped** — field picker (title/description); `$VISUAL` hand-off with suspend/resume
+   (Enter and `e` both open it).
 5. **Filter/search + reminders + help overlay.** `/` search filter; `r` reminders panel; `?`
    help overlay; `B`/`C` in-memory visibility toggles. *Testable:* filter/sort/layout-window
    tests.
+   **✅ Shipped** — search is live-filtered (title/description/tags); the reminders panel is
+   view-only; `B`/`C` are in-memory toggles.
 6. **Polish + docs.** Narrow-layout fallback polish, help-overlay final copy, README mention of
    `task ui` (CLI untouched), this note updated to reality. *Testable:* the full suite.
+   **✅ Shipped** — width-aware status-bar hints (full set at ≥ 100 cols, compact below);
+   help-overlay final copy (no slice stamp or footer); README "Full-screen TUI" section; this
+   note updated to reality.
 
 ## 10. Relationship to #102 and #112
 

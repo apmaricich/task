@@ -46,6 +46,55 @@ With display limit:
 ./task ls
 ```
 
+### Full-screen TUI
+
+`task ui` opens a full-screen terminal UI over the same task store. It is an
+additional subcommand, not a replacement: the CLI remains the source of truth,
+and every read and every mutation goes through the same store as the CLI. The
+CLI keeps working exactly as before — `task`, `task list`, `task done`, etc.
+are untouched.
+
+```bash
+./task ui                    # the TUI over ./tasks.json
+./task ui --file <path>      # the TUI over a specific tasks.json
+```
+
+The TUI requires a terminal — stdin must be a TTY, or it exits with an error.
+
+**Layout.** The pane shows the header (counts, plus a `filter:` suffix while a
+search filter is active), the list on the left and the selected task's detail
+on the right (wide layout, ≥ 100 columns), or a single-column list with the
+detail rendered inline below it (narrow layout, < 100 columns). Pinned tasks
+come first; backlog and completed visibility follow the same rules the CLI
+list applies. An optional reminders panel (`r`) can be toggled on.
+
+**Keys.**
+
+| Key | Action |
+|-----|--------|
+| `j` / `k`, `↓` / `↑` | Move selection |
+| `g` / `G` | Jump to first / last row |
+| `Enter` / `e` | Edit the selected task (field picker → temp file + `$VISUAL` → save) |
+| `Space` | Toggle done |
+| `p` | Pin / unpin |
+| `a` | Add: inline title prompt |
+| `d` | Delete (inline `y` confirm) |
+| `/` | Search: live title/description/tags filter |
+| `r` | Toggle the reminders panel (view-only) |
+| `B` / `C` | Toggle backlog / completed visibility (in-memory) |
+| `?` | Toggle the help overlay (`Esc` closes) |
+| `Esc` | Close the help overlay, otherwise clear the active search filter |
+| `q` | Quit (restores the terminal) |
+
+**Modes.** Normal, confirm (`d`), input (add prompt / search filter), field
+picker (edit), and help overlay.
+
+**Edit flow.** Editing a field (title or description) writes the current
+value to a temp file and opens it in `$VISUAL` / `$EDITOR` (same flow as the
+CLI's interactive update). The terminal is restored before the editor spawns
+and re-entered after it exits. The CLI itself does not change — the TUI only
+shares its store.
+
 ### Quick Task Detail
 
 View a specific task by providing its ID directly:

@@ -204,6 +204,42 @@ final class UIStatusBarTests: XCTestCase {
         XCTAssertTrue(bar.contains("a add"))
     }
 
+    func testFullHintsSurviveAtWideWidths() {
+        // >= the threshold the full honest set is used, and it fits at 140.
+        let bar = uiStatusBarLine(model: model(), width: 140)
+        XCTAssertTrue(bar.contains("Space done"))
+        XCTAssertTrue(bar.contains("/ search"))
+        XCTAssertTrue(bar.contains("r reminders"))
+        XCTAssertTrue(bar.contains("B/C visibility"))
+        XCTAssertTrue(bar.contains("q quit"))
+    }
+
+    func testCompactHintsAtNarrowWidths() {
+        // Below the threshold the compact set is used: every key still
+        // listed, just without the verbs — so the tail (help/quit) survives.
+        let bar = uiStatusBarLine(model: model(), width: 60)
+        XCTAssertTrue(bar.contains("j/k"))
+        XCTAssertTrue(bar.contains("Enter"))
+        XCTAssertTrue(bar.contains("Space"))
+        XCTAssertTrue(bar.contains("?"))
+        XCTAssertTrue(bar.contains("q"))
+        XCTAssertFalse(bar.contains("delete"), "wordy hints must be gone at narrow widths: \(bar)")
+        XCTAssertFalse(bar.contains("reminders"), "wordy hints must be gone at narrow widths: \(bar)")
+        XCTAssertFalse(bar.contains("visibility"), "wordy hints must be gone at narrow widths: \(bar)")
+    }
+
+    func testHintsThresholdBoundary() {
+        // >= 100: the full set. < 100 (here 99): the compact set.
+        let wide = uiNormalModeHints(width: 100)
+        XCTAssertTrue(wide.contains("Space done"))
+        XCTAssertTrue(wide.contains("B/C visibility"))
+
+        let narrow = uiNormalModeHints(width: 99)
+        XCTAssertFalse(narrow.contains("Space done"))
+        XCTAssertTrue(narrow.contains("Space"))
+        XCTAssertTrue(narrow.contains("q"))
+    }
+
     func testConfirmModeShowsDeletePrompt() {
         let state = model(selection: 0, mode: .confirm)
         let bar = uiStatusBarLine(model: state, width: 100)
@@ -774,16 +810,16 @@ final class UIHelpOverlaySearchTests: XCTestCase {
     func testOverlayShowsFullKeyTable() {
         let lines = uiHelpOverlayLines(width: 80)
         let joined = lines.joined(separator: "\n")
-        // Slice 5 keys.
+        // The full key table: search / reminders / visibility, and the
+        // edit/delete keys from earlier slices.
         XCTAssertTrue(joined.contains("search"))
         XCTAssertTrue(joined.contains("reminders"))
         XCTAssertTrue(joined.contains("B / C"))
-        // Slice 4 keys survive.
         XCTAssertTrue(joined.contains("Enter / e"))
         XCTAssertTrue(joined.contains("delete"))
-        // Honest slice status — search/reminders are live, not "later".
-        XCTAssertTrue(joined.contains("live"))
+        // The footer is gone — the key table alone is honest.
         XCTAssertFalse(joined.contains("Later: search"))
+        XCTAssertFalse(joined.contains("Remaining"))
     }
 
     func testOverlayShowsEscClearFilterOnlyWhenActive() {
@@ -792,5 +828,39 @@ final class UIHelpOverlaySearchTests: XCTestCase {
 
         let active = uiHelpOverlayLines(width: 80, searchActive: true).joined(separator: "\n")
         XCTAssertTrue(active.contains("clear the active search filter"))
+    }
+
+    func testOverlayHeaderIsPlainKeyHelp() {
+        let lines = uiHelpOverlayLines(width: 80)
+        let joined = lines.joined(separator: "\n")
+        XCTAssertTrue(joined.contains("Key help"))
+        XCTAssertFalse(joined.contains("(slice"), "the slice stamp is gone: \(joined)")
+        XCTAssertFalse(joined.contains("slice 5"), "the slice stamp is gone: \(joined)")
+    }
+
+    func testOverlayHasNoSliceStatusFooter() {
+        let lines = uiHelpOverlayLines(width: 80)
+        let joined = lines.joined(separator: "\n")
+        XCTAssertFalse(joined.contains("Remaining"))
+        XCTAssertFalse(joined.contains("Edit flow is live"))
+        XCTAssertFalse(joined.contains("are live"))
+    }
+
+    func testOverlayTableCoversAllKeys() {
+        let lines = uiHelpOverlayLines(width: 80)
+        let joined = lines.joined(separator: "\n")
+        XCTAssertTrue(joined.contains("move selection"))
+        XCTAssertTrue(joined.contains("first / last row"))
+        XCTAssertTrue(joined.contains("edit the selected task"))
+        XCTAssertTrue(joined.contains("toggle done"))
+        XCTAssertTrue(joined.contains("pin / unpin"))
+        XCTAssertTrue(joined.contains("add: inline title prompt"))
+        XCTAssertTrue(joined.contains("delete (inline confirm)"))
+        XCTAssertTrue(joined.contains("search: title/description/tags"))
+        XCTAssertTrue(joined.contains("toggle reminders panel"))
+        XCTAssertTrue(joined.contains("backlog / completed visibility"))
+        XCTAssertTrue(joined.contains("toggle this help"))
+        XCTAssertTrue(joined.contains("close this help"))
+        XCTAssertTrue(joined.contains("quit"))
     }
 }
