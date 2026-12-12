@@ -666,6 +666,54 @@ final class TaskStoreTests: XCTestCase {
         XCTAssertTrue(captured.contains("Regular task"), "Regular task title should be displayed")
     }
 
+    func testToggleAgentTagAddsTag() {
+        let task = store.add(title: "Test", description: "")
+
+        let result = store.toggleAgentTag(id: task.id)
+        XCTAssertTrue(result)
+
+        let retrieved = store.getTask(id: task.id)
+        XCTAssertEqual(retrieved?.tags, ["#working"])
+    }
+
+    func testToggleAgentTagRemovesTag() {
+        let task = store.add(title: "Test", description: "", tags: ["#working"])
+
+        let result = store.toggleAgentTag(id: task.id)
+        XCTAssertTrue(result)
+
+        let retrieved = store.getTask(id: task.id)
+        XCTAssertTrue(retrieved?.tags.isEmpty ?? true)
+    }
+
+    func testToggleAgentTagConfigured() {
+        store.setConfigTags("agentTags", tags: ["#agent", "#automation"])
+        let task = store.add(title: "Test", description: "", tags: ["#automation"])
+
+        let result = store.toggleAgentTag(id: task.id)
+        XCTAssertTrue(result)
+
+        let retrieved = store.getTask(id: task.id)
+        // First configured tag #agent toggled ON (appended), #automation preserved
+        XCTAssertEqual(retrieved?.tags, ["#automation", "#agent"])
+    }
+
+    func testToggleAgentTagNonExistent() {
+        let result = store.toggleAgentTag(id: 999)
+        XCTAssertFalse(result)
+    }
+
+    func testToggleAgentTagConfiguredRemovesFirstOnly() {
+        store.setConfigTags("agentTags", tags: ["#agent", "#automation"])
+        let task = store.add(title: "Test", description: "", tags: ["#agent", "#other"])
+
+        let result = store.toggleAgentTag(id: task.id)
+        XCTAssertTrue(result)
+
+        let retrieved = store.getTask(id: task.id)
+        XCTAssertEqual(retrieved?.tags, ["#other"])
+    }
+
     // MARK: - Backlog Tag Tests
 
     func testGetBacklogTagsEmpty() {

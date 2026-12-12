@@ -739,6 +739,34 @@ class TaskStore {
         }
     }
 
+    func toggleAgentTag(id: Int) -> Bool {
+        withStoreLock {
+            var store = storeOrExit()
+            var tasks = store["tasks"] as? [[String: Any]] ?? []
+            let index = tasks.firstIndex { $0["id"] as? Int == id }
+
+            guard let index = index else { return false }
+
+            let agentTags = getAgentTags()
+
+            var tags = tasks[index]["tags"] as? [String] ?? []
+
+            // Toggle the first agent tag: remove if present, add if absent
+            tags = self.toggleTags(existingTags: tags, tagsToToggle: [agentTags[0]])
+
+            if tags.isEmpty {
+                tasks[index].removeValue(forKey: "tags")
+            } else {
+                tasks[index]["tags"] = tags
+            }
+            tasks[index]["updatedDate"] = Date().timeIntervalSince1970
+
+            store["tasks"] = tasks
+            saveOrExit(store)
+            return true
+        }
+    }
+
     func getTask(id: Int) -> Task? {
         let store = storeOrExit()
         let tasks = store["tasks"] as? [[String: Any]] ?? []

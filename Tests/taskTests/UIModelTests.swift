@@ -103,6 +103,63 @@ final class SplitRowsTests: XCTestCase {
         XCTAssertEqual(rows.map { $0.task.id }, [1])
         XCTAssertFalse(rows[0].pinned)
     }
+
+    func testRowsSplitIntoPinnedWorkingNormalSections() {
+        let visible = [
+            makeTask(id: 1, tags: []),
+            makeTask(id: 2, tags: ["#working"]),
+            makeTask(id: 3, tags: ["#pin"]),
+            makeTask(id: 4, tags: ["#working"]),
+            makeTask(id: 5, tags: [])
+        ]
+
+        let rows = splitRows(visible, pinTags: ["#pin"], agentTags: ["#working"])
+
+        XCTAssertEqual(rows.map { $0.task.id }, [3, 2, 4, 1, 5])
+        XCTAssertEqual(rows.filter { $0.pinned }.map { $0.task.id }, [3])
+        XCTAssertEqual(rows.filter { $0.working }.map { $0.task.id }, [2, 4])
+        let normal = rows.filter { !$0.pinned && !$0.working }
+        XCTAssertEqual(normal.map { $0.task.id }, [1, 5])
+        XCTAssertTrue(normal.allSatisfy { !$0.pinned && !$0.working })
+    }
+
+    func testPinnedAndWorkingTaskStaysInPinnedSection() {
+        let visible = [
+            makeTask(id: 1, tags: []),
+            makeTask(id: 2, tags: ["#working", "#pin"]),
+            makeTask(id: 3, tags: ["#working"])
+        ]
+
+        let rows = splitRows(visible, pinTags: ["#pin"], agentTags: ["#working"])
+
+        XCTAssertEqual(rows.map { $0.task.id }, [2, 3, 1])
+        XCTAssertTrue(rows[0].pinned)
+        XCTAssertTrue(rows[0].working)
+        XCTAssertFalse(rows[1].pinned)
+        XCTAssertTrue(rows[1].working)
+        XCTAssertEqual(rows.filter { $0.working }.map { $0.task.id }, [2, 3])
+    }
+
+    func testEmptyAgentTagsMeansNothingWorking() {
+        let visible = [makeTask(id: 1, tags: ["#working"])]
+
+        let rows = splitRows(visible, pinTags: [], agentTags: [])
+
+        XCTAssertEqual(rows.map { $0.task.id }, [1])
+        XCTAssertFalse(rows[0].working)
+    }
+
+    func testWorkingSectionKeepsVisibleOrder() {
+        let visible = [
+            makeTask(id: 1, tags: ["#working"]),
+            makeTask(id: 2, tags: []),
+            makeTask(id: 3, tags: ["#working"])
+        ]
+
+        let rows = splitRows(visible, pinTags: [], agentTags: ["#working"])
+
+        XCTAssertEqual(rows.map { $0.task.id }, [1, 3, 2])
+    }
 }
 
 final class TaskUITests: XCTestCase {

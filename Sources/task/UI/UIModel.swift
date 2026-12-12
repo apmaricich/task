@@ -24,12 +24,27 @@ enum InputPurpose: Equatable {
 }
 
 /// A single display row: a task plus the section it belongs to (pinned rows
-/// always come first, matching the CLI's pin/section split).
+/// come first, then working rows, then the rest — matching the CLI's
+/// pin/working/section split).
 struct UIRow {
     let task: Task
     /// True when the task carries one of the pin tags — drawn in the pinned
     /// section at the top with a red '* ' marker.
     let pinned: Bool
+    /// True when the task carries one of the agent tags — drawn with the
+    /// working treatment wherever the row appears (including inside the
+    /// pinned section).
+    let working: Bool
+
+    /// Explicit memberwise initializer: the struct-synthesized one does not
+    /// accept a defaulted `working` parameter, so the default is declared
+    /// here — construction sites that don't set it keep compiling and get
+    /// `working: false`.
+    init(task: Task, pinned: Bool, working: Bool = false) {
+        self.task = task
+        self.pinned = pinned
+        self.working = working
+    }
 }
 
 /// Filters tasks to what the TUI should show, applying the exact rules the
@@ -100,15 +115,25 @@ private func sortCompletedUI(_ tasks: [Task]) -> [Task] {
 }
 
 /// Splits visible tasks into a flat row list: pinned rows first (in visible
-/// order), then unpinned rows (in visible order). Selection indexes into this
-/// flat list.
-func splitRows(_ visible: [Task], pinTags: [String]) -> [UIRow] {
-    let pinned = visible.filter { task in
+/// order), then working rows that are not pinned (in visible order), then the
+/// remaining rows (in visible order). A task that is both pinned and working
+/// stays in the pinned section but carries `working: true`, so the renderer
+/// can still show the working treatment on the row. Selection indexes into
+/// this flat list.
+func splitRows(_ visible: [Task], pinTags: [String], agentTags: [String] = []) -> [UIRow] {
+    let isPinned = { (task: Task) in
         !pinTags.isEmpty && task.tags.contains(where: { pinTags.contains($0) })
     }
+    let isWorking = { (task: Task) in
+        !agentTags.isEmpty && task.tags.contains(where: { agentTags.contains($0) })
+    }
+    let pinned = visible.filter(isPinned)
     let pinnedIds = Set(pinned.map { $0.id })
-    let unpinned = visible.filter { !pinnedIds.contains($0.id) }
-    return pinned.map { UIRow(task: $0, pinned: true) } + unpinned.map { UIRow(task: $0, pinned: false) }
+    let workingNotPinned = visible.filter { isWorking($0) && !pinnedIds.contains($0.id) }
+    let remaining = visible.filter { !pinnedIds.contains($0.id) && !isWorking($0) }
+    return pinned.map { UIRow(task: $0, pinned: true, working: isWorking($0)) }
+        + workingNotPinned.map { UIRow(task: $0, pinned: false, working: true) }
+        + remaining.map { UIRow(task: $0, pinned: false, working: false) }
 }
 
 /// Pure selection/scroll/visibility state. No I/O, no store access — the
@@ -169,7 +194,7 @@ struct TaskUI {
 
     /// Flattened, pinned-first row list. Selection indexes into this.
     var rows: [UIRow] {
-        splitRows(visibleTasks, pinTags: pinTags)
+        splitRows(visibleTasks, pinTags: pinTags, agentTags: agentTags)
     }
 
     var count: Int { rows.count }
