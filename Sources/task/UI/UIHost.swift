@@ -309,6 +309,10 @@ private func applyUIIntent(
         _ = store.pinTask(id: id)
         reloadFromStore(store: store, model: &model)
         return false
+    case .toggleWorking(let id):
+        _ = store.toggleAgentTag(id: id)
+        reloadFromStore(store: store, model: &model)
+        return false
     case .deleteTask(let id):
         _ = store.delete(id: id)
         reloadFromStore(store: store, model: &model)

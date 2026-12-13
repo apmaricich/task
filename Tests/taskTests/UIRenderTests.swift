@@ -864,3 +864,77 @@ final class UIHelpOverlaySearchTests: XCTestCase {
         XCTAssertTrue(joined.contains("quit"))
     }
 }
+
+// MARK: - Working row rendering (slice: working row)
+
+final class UIWorkingRowTests: XCTestCase {
+    func testWorkingRowShowsGreenIndicatorAndOrangeTitle() {
+        let row = UIRow(task: detailTask(title: "Docs", tags: ["#working"]), pinned: false, working: true)
+
+        // (a) unselected working row
+        let unselected = uiRowLine(row: row, selected: false, width: 80, agentTags: ["#working"])
+        XCTAssertTrue(unselected.contains(uiAgentGreen + "> "), "expected the green '>' indicator: \(unselected)")
+        XCTAssertTrue(unselected.contains(uiAgentOrange), "expected the orange title bytes: \(unselected)")
+        XCTAssertTrue(unselected.contains("Docs"), "expected the title: \(unselected)")
+        // The unselected row carries no selection prefix.
+        XCTAssertFalse(unselected.contains(taskUIGreen + ">"), "unselected row must not carry the selection marker: \(unselected)")
+
+        // (b) selected working row — both the selection prefix and the working treatment appear
+        let selected = uiRowLine(row: row, selected: true, width: 80, agentTags: ["#working"])
+        XCTAssertTrue(selected.contains(uiAgentGreen + "> "), "expected the working '>' indicator: \(selected)")
+        XCTAssertTrue(selected.contains(uiAgentOrange), "expected the orange title bytes: \(selected)")
+        XCTAssertTrue(selected.contains("Docs"), "expected the title: \(selected)")
+        XCTAssertTrue(selected.contains(taskUIGreen + ">"), "expected the selection prefix alongside the working treatment: \(selected)")
+    }
+
+    func testWorkingTagHiddenFromTagList() {
+        let row = UIRow(task: detailTask(title: "Docs", tags: ["#working", "#ui"]), pinned: false, working: true)
+        let line = uiRowLine(row: row, selected: false, width: 80, agentTags: ["#working"])
+
+        XCTAssertFalse(line.contains("#working"), "the agent tag must not appear in the tag list: \(line)")
+        XCTAssertTrue(line.contains("#ui"), "visible tags still show: \(line)")
+    }
+
+    func testNonWorkingRowShowsAllTagsUnchanged() {
+        // Non-working row, agentTags match nothing (or match nothing at all) —
+        // today's behavior is kept: every stored tag shows.
+        let row = UIRow(task: detailTask(title: "Docs", tags: ["#working", "#ui"]), pinned: false, working: false)
+        let line = uiRowLine(row: row, selected: false, width: 80, agentTags: [])
+
+        XCTAssertTrue(line.contains("#working"), "non-working row shows every stored tag: \(line)")
+        XCTAssertTrue(line.contains("#ui"), "visible tags still show: \(line)")
+    }
+
+    func testPinnedWorkingRowKeepsPinMarkerAndWorkingTreatment() {
+        let row = UIRow(task: detailTask(title: "Docs", tags: ["#working", "#ui"]), pinned: true, working: true)
+        let line = uiRowLine(row: row, selected: false, width: 80, agentTags: ["#working"])
+
+        XCTAssertTrue(line.contains(taskUIRed + "*"), "expected the red pin marker: \(line)")
+        XCTAssertTrue(line.contains(uiAgentOrange), "expected the orange title bytes: \(line)")
+        XCTAssertFalse(line.contains("#working"), "the agent tag must not appear in the tag list: \(line)")
+        XCTAssertTrue(line.contains("#ui"), "visible tags still show: \(line)")
+    }
+
+    func testFullHintsMentionWork() {
+        let hints = uiNormalModeHints(width: 100)
+        XCTAssertTrue(hints.contains("w work"), "expected the full-width 'w work' hint: \(hints)")
+    }
+
+    func testCompactHintsMentionWork() {
+        let hints = uiNormalModeHints(width: 40)
+        XCTAssertTrue(hints.contains("w"), "expected the compact w key: \(hints)")
+        XCTAssertFalse(hints.contains("work"), "compact form drops the verb: \(hints)")
+    }
+
+    func testHelpOverlayMentionsWork() {
+        let lines = uiHelpOverlayLines(width: 80)
+        let joined = lines.joined(separator: "\n")
+        XCTAssertTrue(joined.contains("working"), "expected the working-tag entry: \(joined)")
+
+        let workLine = lines.first { line in
+            let unboxed = line.replacingOccurrences(of: "|", with: "").trimmingCharacters(in: .whitespaces)
+            return unboxed.hasPrefix("w") && unboxed.contains("toggle the working tag")
+        }
+        XCTAssertNotNil(workLine, "expected a bare 'w' key line: \(lines)")
+    }
+}

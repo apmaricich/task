@@ -73,6 +73,60 @@ final class UIActionMutationsTests: XCTestCase {
         XCTAssertTrue(store.getTask(id: task.id)?.tags.isEmpty ?? false)
     }
 
+    // MARK: - Working (w)
+
+    func testWorkingTogglesDefaultWorkingTag() {
+        let task = store.add(title: "Working task", description: "")
+
+        XCTAssertTrue(store.toggleAgentTag(id: task.id))
+        var stored = store.getTask(id: task.id)
+        XCTAssertTrue(stored?.tags.contains("#working") ?? false)
+
+        // Toggle back off — the tags key is removed entirely, so the task
+        // reads back with an empty tag list.
+        XCTAssertTrue(store.toggleAgentTag(id: task.id))
+        stored = store.getTask(id: task.id)
+        XCTAssertEqual(stored?.tags.count ?? -1, 0)
+    }
+
+    func testWorkingTogglesFirstConfiguredTagOnly() {
+        store.setConfigTags("agentTags", tags: ["#agent", "#automation"])
+        let task = store.add(title: "Agent task", description: "", tags: ["#automation"])
+
+        XCTAssertTrue(store.toggleAgentTag(id: task.id))
+        var stored = store.getTask(id: task.id)
+        // Only the first configured agent tag is toggled; the existing
+        // "#automation" tag is preserved.
+        XCTAssertTrue(stored?.tags.contains("#agent") ?? false)
+        XCTAssertTrue(stored?.tags.contains("#automation") ?? false)
+
+        // Toggle back off — #agent is removed; the existing #automation
+        // tag is preserved.
+        XCTAssertTrue(store.toggleAgentTag(id: task.id))
+        stored = store.getTask(id: task.id)
+        XCTAssertFalse(stored?.tags.contains("#agent") ?? true)
+        XCTAssertTrue(stored?.tags.contains("#automation") ?? false)
+    }
+
+    func testWorkingOnMissingTaskReturnsFalse() {
+        store.add(title: "Keep me", description: "")
+        let before = store.list().count
+
+        XCTAssertFalse(store.toggleAgentTag(id: 999))
+        XCTAssertEqual(store.list().count, before)
+    }
+
+    func testWorkingTogglesCompletedTask() {
+        let task = store.add(title: "Done but working", description: "")
+        XCTAssertTrue(store.done(id: task.id))
+
+        // The store does not refuse completed tasks — mirror that semantics.
+        XCTAssertTrue(store.toggleAgentTag(id: task.id))
+        let stored = store.getTask(id: task.id)
+        XCTAssertTrue(stored?.completed ?? false)
+        XCTAssertTrue(stored?.tags.contains("#working") ?? false)
+    }
+
     // MARK: - Delete (d + y)
 
     func testDeleteRemovesTaskAndShrinksList() {

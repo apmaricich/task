@@ -65,8 +65,11 @@ The TUI requires a terminal — stdin must be a TTY, or it exits with an error.
 search filter is active), the list on the left and the selected task's detail
 on the right (wide layout, ≥ 100 columns), or a single-column list with the
 detail rendered inline below it (narrow layout, < 100 columns). Pinned tasks
-come first; backlog and completed visibility follow the same rules the CLI
-list applies. An optional reminders panel (`r`) can be toggled on.
+come first, then working tasks (carrying an agent tag), then the rest; backlog
+and completed visibility follow the same rules the CLI list applies. Working
+tasks are highlighted with the CLI's green `>` indicator and orange title,
+and are hidden from the tag list (the highlight conveys them). An optional
+reminders panel (`r`) can be toggled on.
 
 **Keys.**
 
@@ -77,6 +80,7 @@ list applies. An optional reminders panel (`r`) can be toggled on.
 | `Enter` / `e` | Edit the selected task (field picker → temp file + `$VISUAL` → save) |
 | `Space` | Toggle done |
 | `p` | Pin / unpin |
+| `w` | Toggle the working tag (first configured agent tag) |
 | `a` | Add: inline title prompt |
 | `d` | Delete (inline `y` confirm) |
 | `/` | Search: live title/description/tags filter |
@@ -222,6 +226,8 @@ Mark which tasks are being actively worked on by agents. The default agent tag i
 ```
 
 Tasks with any configured agent tag are highlighted with a green `>` prefix and orange task title in the list.
+
+In the TUI, working tasks come after the pinned section and are toggled with the `w` key (the first configured agent tag, e.g. `#working`).
 
 ### Pinning Tasks
 

@@ -25,6 +25,7 @@ enum UIKey: Int, Equatable {
     case reminders = 17
     case toggleBacklog = 18
     case toggleCompleted = 19
+    case work = 20
 }
 // swiftlint:enable identifier_name
 
@@ -35,6 +36,7 @@ enum UIIntent: Equatable {
     case none
     case toggleDone(taskId: Int)
     case togglePin(taskId: Int)
+    case toggleWorking(taskId: Int)
     case deleteTask(taskId: Int)
     case addTask(title: String)
     case editTask(taskId: Int, field: EditField)
@@ -63,6 +65,7 @@ enum UIIntent: Equatable {
 ///   r                 -> .reminders
 ///   B                 -> .toggleBacklog
 ///   C                 -> .toggleCompleted
+///   w                 -> .work
 ///   ESC alone        -> .escape (1 byte)
 ///   anything else    -> .other (1 byte)
 func parseUIKey(_ bytes: [UInt8]) -> (UIKey, Int) {
@@ -95,6 +98,7 @@ func parseUIKey(_ bytes: [UInt8]) -> (UIKey, Int) {
     case 0x72: return (.reminders, 1) // 'r'
     case 0x42: return (.toggleBacklog, 1) // 'B'
     case 0x43: return (.toggleCompleted, 1) // 'C'
+    case 0x77: return (.work, 1)      // 'w'
     case 0x71, 0x51: return (.quit, 1) // 'q', 'Q'
     case 0x0D, 0x0A: return (.enter, 1) // CR / LF
     default: return (.other, 1)
@@ -112,6 +116,9 @@ func parseUIKey(_ bytes: [UInt8]) -> (UIKey, Int) {
 ///                                    when pinTags are configured (otherwise
 ///                                    the store would print an error and the
 ///                                    host would silently swallow it)
+///   .work                         -> toggle working/agent tag on the selected
+///                                    task — only when agentTags are configured
+///                                    (otherwise the key is ignored)
 ///   .add                          -> open the inline title prompt (mode
 ///                                    .input, inputPurpose .add, inputText
 ///                                    cleared, help closed); no selected task
@@ -255,6 +262,8 @@ private func reduceNormalModeKey(
         if let id = selectedId { intent = .toggleDone(taskId: id) }
     case .pin:
         if let id = selectedId, !next.pinTags.isEmpty { intent = .togglePin(taskId: id) }
+    case .work:
+        if let id = selectedId, !next.agentTags.isEmpty { intent = .toggleWorking(taskId: id) }
     case .add, .search, .reminders, .toggleBacklog, .toggleCompleted, .escape:
         // The in-memory cases (prompt opening + panel/visibility toggles +
         // Esc) — see reduceNormalInMemoryKey.

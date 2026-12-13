@@ -93,9 +93,9 @@ let uiFullHintsWidthThreshold = 100
 /// are dimmed) — nothing in it is hidden or faked.
 func uiNormalModeHints(width: Int) -> String {
     if width >= uiFullHintsWidthThreshold {
-        return "j/k move   Enter edit   Space done   p pin   a add   d delete   / search   r reminders   B/C visibility   ? help   q quit"
+        return "j/k move   Enter edit   Space done   p pin   w work   a add   d delete   / search   r reminders   B/C visibility   ? help   q quit"
     }
-    return "j/k   Enter   Space   p   a   d   /   r   ?   q"
+    return "j/k   Enter   Space   p   w   a   d   /   r   ?   q"
 }
 
 /// The status bar at the bottom — the honest hints for the current mode:
@@ -177,14 +177,26 @@ func uiEmptyStateLine(model: TaskUI, width: Int) -> String {
 }
 
 /// One list row: `<green>></> [x]/[ ] <red>*</> #id  title <tags>`, truncated.
-func uiRowLine(row: UIRow, selected: Bool, width: Int) -> String {
+/// A working row (task carries an agent tag) mirrors the CLI's agent treatment:
+/// the title becomes green ">" + orange, and the agent tags are hidden from the
+/// tag list (they are conveyed by the highlight itself). Non-working rows keep
+/// every stored tag in the list, byte-identical to before.
+func uiRowLine(row: UIRow, selected: Bool, width: Int, agentTags: [String] = []) -> String {
     guard width > 0 else { return "" }
 
     let task = row.task
     let status = task.completed ? "[x]" : "[ ]"
     let pinMarker = row.pinned ? "\(taskUIRed)*\(taskUIReset) " : ""
-    let title = task.title
-    let tagStr = formatTaskTags(tags: task.tags, tagDisplayLimit: 0)
+    let title: String
+    let visibleTags: [String]
+    if row.working {
+        title = "\(uiAgentGreen)> \(uiAgentOrange)\(task.title)\(taskUIReset)"
+        visibleTags = task.tags.filter { !agentTags.contains($0) }
+    } else {
+        title = task.title
+        visibleTags = task.tags
+    }
+    let tagStr = formatTaskTags(tags: visibleTags, tagDisplayLimit: 0)
 
     let prefix = selected ? "\(taskUIGreen)>\(taskUIReset) " : "  "
     let line = "\(prefix)\(status) \(pinMarker)#\(task.id)  \(title)\(tagStr)"
@@ -344,6 +356,7 @@ func uiHelpOverlayLines(width: Int, searchActive: Bool = false) -> [String] {
         "Enter / e     edit the selected task",
         "Space         toggle done",
         "p             pin / unpin",
+        "w             toggle the working tag",
         "a             add: inline title prompt",
         "d             delete (inline confirm)",
         "/             search: title/description/tags",
@@ -379,7 +392,7 @@ private func uiListLines(model: TaskUI, width: Int, viewportRows: Int) -> [Strin
     }
     return model.visibleRows(viewportRows: viewportRows).enumerated().map { offset, row in
         let absoluteIndex = model.scrollOffset + offset
-        return uiRowLine(row: row, selected: absoluteIndex == model.selection, width: width)
+        return uiRowLine(row: row, selected: absoluteIndex == model.selection, width: width, agentTags: model.agentTags)
     }
 }
 

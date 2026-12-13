@@ -101,6 +101,18 @@ final class ParseUIKeyTests: XCTestCase {
         XCTAssertEqual(consumed, 1)
     }
 
+    func testWIsWork() {
+        let (key, consumed) = parseUIKey([0x77])
+        XCTAssertEqual(key, .work)
+        XCTAssertEqual(consumed, 1)
+    }
+
+    func testCapitalWIsOther() {
+        // 'W' is not bound — only the lowercase 'w' toggles the working tag.
+        let (key, _) = parseUIKey([0x57])
+        XCTAssertEqual(key, .other)
+    }
+
     func testDIsDelete() {
         let (key, consumed) = parseUIKey([0x64])
         XCTAssertEqual(key, .delete)
@@ -292,6 +304,34 @@ final class ReduceUIKeyTests: XCTestCase {
         XCTAssertEqual(intent, .togglePin(taskId: 4))
         XCTAssertEqual(after.selection, 3)
         XCTAssertEqual(after.mode, .normal)
+    }
+
+    func testWorkWithNoConfiguredAgentTagsEmitsNone() {
+        // The fixture builds a TaskUI with tasks but no agentTags — the work
+        // key must not emit an intent (and must not touch the store) in that case.
+        let before = model(selection: 3)
+        XCTAssertTrue(before.agentTags.isEmpty, "fixture must have no agentTags")
+        let (state, intent) = reduceUIKey(.work, before, count: 5)
+        XCTAssertEqual(intent, .none)
+        XCTAssertEqual(state.selection, 3)
+        XCTAssertEqual(state.mode, .normal)
+    }
+
+    func testWorkWithConfiguredAgentTagsEmitsToggleWorking() {
+        var state = model(selection: 3)
+        state.agentTags = ["#working"]
+        let (after, intent) = reduceUIKey(.work, state, count: 5)
+        XCTAssertEqual(intent, .toggleWorking(taskId: 4))
+        XCTAssertEqual(after.selection, 3)
+        XCTAssertEqual(after.mode, .normal)
+    }
+
+    func testWorkWithNoSelectedTaskEmitsNone() {
+        // Empty list — nothing to toggle; the reducer must stay total.
+        let (state, intent) = reduceUIKey(.work, model(selection: 0), count: 0)
+        XCTAssertEqual(intent, .none)
+        XCTAssertEqual(state.mode, .normal)
+        XCTAssertEqual(state.selection, 0)
     }
 
     func testDeleteEntersConfirmModeWithNoIntent() {
