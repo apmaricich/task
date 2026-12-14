@@ -445,6 +445,7 @@ func showHelp() {
     print("  work <ID>               Create or checkout the task's git branch")
     print("  merge <ID>              Merge the task's branch and complete the task")
     print("  doctor                  Validate tasks.json")
+    print("  scan [path]             Print subdirectories with open non-backlog tasks")
     print("  config <key> <value>    Update configuration")
     print("  reminder add <text>       Add a reminder")
     print("  reminder delete <id>      Delete a reminder")

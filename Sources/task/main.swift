@@ -35,6 +35,10 @@ func parseArguments(_ arguments: [String] = CommandLine.arguments) -> [String: S
             if let value = takeValue(&args) {
                 result["--width"] = value
             }
+        } else if arg == "--depth" {
+            if let value = takeValue(&args) {
+                result["--depth"] = value
+            }
         } else if arg == "--help" || arg == "-h" {
             result["--help"] = ""
         } else {
@@ -810,6 +814,9 @@ if args["--help"] != nil {
             print("Error: task #\(mergeId!) not found")
             exit(1)
         }
+
+    case "scan":
+        handleScan(args: args)
 
     default:
         if let id = Int(command) {

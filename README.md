@@ -10,6 +10,7 @@ A simple command-line task manager built with Swift and Swift Package Manager.
 - Tags for organizing tasks
 - Pin tasks to the top of the list
 - Backlog support with configurable tags
+- Recursive scan of subdirectories with unfinished tasks
 - Persistent storage using JSON files
 - Comprehensive unit test coverage
 
@@ -107,6 +108,21 @@ View a specific task by providing its ID directly:
 ./task 8
 ```
 
+### Scanning Subdirectories
+
+`task scan [path]` walks the subdirectories of `path` (default: the current
+directory) up to `--depth` levels deep (default: 3) and prints, one per line,
+the bare base names of subdirectories containing a `tasks.json` with at least
+one uncompleted, non-backlog task. Dot-directories like `.git` and `.build`
+are skipped, and directories reached through symlinks are not followed.
+Output is sorted, one bare directory name per line. Corrupt or unreadable
+`tasks.json` files produce a stderr warning and are skipped.
+
+```bash
+./task scan
+./task scan path/to/root --depth 2
+```
+
 ### Adding Tasks
 
 ```bash
@@ -168,6 +184,7 @@ non-zero status, the failure is reported as an error and nothing is saved.
 | Add reminder | `task reminder add "text"` |
 | Delete reminder | `task reminder delete <id>` |
 | Configure | `task config <key> <value>` |
+| Scan subdirectories | `task scan [path]` |
 | Help | `task --help` |
 
 ## Configuration
