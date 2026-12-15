@@ -446,10 +446,12 @@ final class UIFieldPickerLineTests: XCTestCase {
         XCTAssertFalse(line.contains("> title"))
     }
 
-    func testShowsEnterChooseAndEscCancelHints() {
+    func testShowsHLeftEnterEditAndCancelHints() {
         let line = uiFieldPickerLine(model: pickerModel(index: 0), width: 100)
-        XCTAssertTrue(line.contains("Enter choose"))
+        XCTAssertTrue(line.contains("h/l choose"))
+        XCTAssertTrue(line.contains("Enter edit"))
         XCTAssertTrue(line.contains("Esc cancel"))
+        XCTAssertFalse(line.contains("Enter choose"))
     }
 
     func testTruncatesToWidth() {
@@ -483,7 +485,7 @@ final class UIFieldPickerFrameTests: XCTestCase {
         let rendered = pickerFrame()
         let lines = rendered.components(separatedBy: "\r\n")
         XCTAssertEqual(lines.count, 12)
-        XCTAssertTrue(lines.last!.contains("Enter choose"), "expected the picker line: \(lines.last!)")
+        XCTAssertTrue(lines.last!.contains("h/l choose"), "expected the picker line: \(lines.last!)")
         XCTAssertFalse(lines.last!.contains("Space done"), "normal hints must not show in the picker mode")
     }
 
@@ -499,7 +501,7 @@ final class UIFieldPickerFrameTests: XCTestCase {
         let lines = rendered.components(separatedBy: "\r\n")
         XCTAssertEqual(lines.count, 10)
         XCTAssertTrue(rendered.contains("No tasks yet."))
-        XCTAssertTrue(lines.last!.contains("Enter choose"))
+        XCTAssertTrue(lines.last!.contains("h/l choose"))
     }
 
     func testPickerFrameExactHeight() {

@@ -27,6 +27,18 @@ final class ParseUIKeyTests: XCTestCase {
         XCTAssertEqual(consumed, 3)
     }
 
+    func testEscapeBracketDIsLeft() {
+        let (key, consumed) = parseUIKey([0x1B, 0x5B, 0x44])
+        XCTAssertEqual(key, .left)
+        XCTAssertEqual(consumed, 3)
+    }
+
+    func testEscapeBracketCIsRight() {
+        let (key, consumed) = parseUIKey([0x1B, 0x5B, 0x43])
+        XCTAssertEqual(key, .right)
+        XCTAssertEqual(consumed, 3)
+    }
+
     func testEscapeBracketUnknownFinalByteIsOther() {
         let (key, consumed) = parseUIKey([0x1B, 0x5B, 0x58])
         XCTAssertEqual(key, .other)
@@ -43,6 +55,18 @@ final class ParseUIKeyTests: XCTestCase {
         let (key, consumed) = parseUIKey([0x1B, 0x5B])
         XCTAssertEqual(key, .other)
         XCTAssertEqual(consumed, 2)
+    }
+
+    func testHIsLeft() {
+        let (key, consumed) = parseUIKey([0x68])
+        XCTAssertEqual(key, .left)
+        XCTAssertEqual(consumed, 1)
+    }
+
+    func testLIsRight() {
+        let (key, consumed) = parseUIKey([0x6C])
+        XCTAssertEqual(key, .right)
+        XCTAssertEqual(consumed, 1)
     }
 
     func testGIsTop() {
@@ -546,25 +570,38 @@ final class ReduceUIKeyTests: XCTestCase {
         return state
     }
 
-    func testFieldPickerDownMovesToDescriptionAndClamps() {
-        let (moved, _) = reduceUIKey(.down, pickerModel(index: 0), count: 5)
+    func testFieldPickerRightMovesToDescriptionAndClamps() {
+        let (moved, _) = reduceUIKey(.right, pickerModel(index: 0), count: 5)
         XCTAssertEqual(moved.fieldPickerIndex, 1)
-        let (clamped, _) = reduceUIKey(.down, pickerModel(index: 1), count: 5)
+        let (clamped, _) = reduceUIKey(.right, pickerModel(index: 1), count: 5)
         XCTAssertEqual(clamped.fieldPickerIndex, 1)
     }
 
-    func testFieldPickerUpMovesToTitleAndClamps() {
-        let (moved, _) = reduceUIKey(.up, pickerModel(index: 1), count: 5)
+    func testFieldPickerLeftMovesToTitleAndClamps() {
+        let (moved, _) = reduceUIKey(.left, pickerModel(index: 1), count: 5)
         XCTAssertEqual(moved.fieldPickerIndex, 0)
-        let (clamped, _) = reduceUIKey(.up, pickerModel(index: 0), count: 5)
+        let (clamped, _) = reduceUIKey(.left, pickerModel(index: 0), count: 5)
         XCTAssertEqual(clamped.fieldPickerIndex, 0)
+    }
+
+    func testFieldPickerIgnoresUpDown() {
+        // j/k and arrow up/down are ignored in the picker — the index stays
+        // put, the mode does not change and the selection stays frozen.
+        for key: UIKey in [.up, .down] {
+            let before = pickerModel(selection: 2, index: 1)
+            let (after, intent) = reduceUIKey(key, before, count: 5)
+            XCTAssertEqual(after.mode, .fieldPicker, "\(key) must not close the picker")
+            XCTAssertEqual(after.fieldPickerIndex, 1, "\(key) must not move the picker")
+            XCTAssertEqual(after.selection, 2, "\(key) must not move the selection")
+            XCTAssertEqual(intent, .none)
+        }
     }
 
     func testFieldPickerKeepsSelectionFrozenWhileMoving() {
         let before = pickerModel(selection: 3, index: 0)
-        let (down, _) = reduceUIKey(.down, before, count: 5)
-        XCTAssertEqual(down.selection, 3)
-        XCTAssertEqual(down.fieldPickerIndex, 1)
+        let (right, _) = reduceUIKey(.right, before, count: 5)
+        XCTAssertEqual(right.selection, 3)
+        XCTAssertEqual(right.fieldPickerIndex, 1)
     }
 
     func testFieldPickerEnterEmitsEditTaskForChosenField() {

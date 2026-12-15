@@ -94,11 +94,13 @@ reminders panel (`r`) can be toggled on.
 **Modes.** Normal, confirm (`d`), input (add prompt / search filter), field
 picker (edit), and help overlay.
 
-**Edit flow.** Editing a field (title or description) writes the current
-value to a temp file and opens it in `$VISUAL` / `$EDITOR` (same flow as the
-CLI's interactive update). The terminal is restored before the editor spawns
-and re-entered after it exits. The CLI itself does not change — the TUI only
-shares its store.
+**Edit flow.** `Enter` / `e` opens a small field picker (`Edit: > title   description`):
+cycle fields with `h` / `l` or the left/right arrows (`j` / `k` and up/down are
+ignored in the picker); `Enter` confirms the chosen field, `Esc` cancels. Editing a
+field then writes the current value to a temp file and opens it in `$VISUAL` /
+`$EDITOR` (same flow as the CLI's interactive update). The terminal is restored
+before the editor spawns and re-entered after it exits. The CLI itself does
+not change — the TUI only shares its store.
 
 ### Quick Task Detail
 

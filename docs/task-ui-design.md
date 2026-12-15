@@ -153,11 +153,11 @@ overrides, see §5). The 80-col CLI cap must not apply; the TUI queries the pane
 |---|---|---|
 | `j` / `k`, `↓` / `↑` | Move selection | normal |
 | `g` / `G` | Jump to first / last row | normal |
-| `Enter` | Edit the selected task (same as `e`: field picker → temp file + `$VISUAL`, see §7) | normal |
+| `Enter` | Edit the selected task (same as `e`: field picker (`h` / `l` or ←/→ to cycle) → temp file + `$VISUAL`, see §7) | normal |
 | `Space` | Toggle done (reuses `TaskStore.done`) — instant, no confirm | normal |
 | `p` | Pin / unpin (reuses `TaskStore.pinTask`, toggles the first pin tag) | normal |
 | `a` | Add: open inline title prompt → `TaskStore.add` | input |
-| `e` | Edit: field picker (title / description) → temp file + `$VISUAL` → `store.update` | input/editor |
+| `e` | Edit: field picker (title / description; cycle with `h` / `l` or ←/→, `Enter` confirms, `Esc` cancels) → temp file + `$VISUAL` → `store.update` | input/editor |
 | `d` | Delete: inline confirm (`y`) → `TaskStore.delete` | confirm |
 | `t` | Tag: open tag picker (tags present in the store) → `addTag`/`removeTag` | input |
 | `b` | Ready / unbacklog (reuses `TaskStore.readyTask`) | normal |
@@ -207,7 +207,10 @@ overrides, see §5). The 80-col CLI cap must not apply; the TUI queries the pane
 v1 reuses the existing flow verbatim — do not design in-place editing (that is #102):
 
 1. User selects the task and presses `e`; the TUI shows a small field picker (title /
-   description) — the TUI-side equivalent of `selectFieldToEdit()`.
+   description) — the TUI-side equivalent of `selectFieldToEdit()`. The picker is
+   horizontal (`Edit: > title   description`): cycle fields with `h` / `l` or the left/right
+   arrows (`j` / `k` and up/down are ignored in the picker), `Enter` confirms and launches
+   the editor, `Esc` cancels.
 2. `writeEditFile` (temp file, `NSTemporaryDirectory()`) writes the current value.
 3. The TUI **suspends itself**: restore the saved termios (`tcsetattr`), leave raw mode, leave
    the alternate screen, show the cursor.

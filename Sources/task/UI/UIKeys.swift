@@ -26,6 +26,8 @@ enum UIKey: Int, Equatable {
     case toggleBacklog = 18
     case toggleCompleted = 19
     case work = 20
+    case left = 21
+    case right = 22
 }
 // swiftlint:enable identifier_name
 
@@ -48,7 +50,10 @@ enum UIIntent: Equatable {
 /// Handles:
 ///   ESC [ A          -> .up     (3 bytes)
 ///   ESC [ B          -> .down   (3 bytes)
+///   ESC [ D          -> .left   (3 bytes)
+///   ESC [ C          -> .right  (3 bytes)
 ///   k / j            -> .up/.down
+///   h / l            -> .left/.right
 ///   g / G            -> .top/.bottom
 ///   Space            -> .space
 ///   p                -> .pin
@@ -75,6 +80,8 @@ func parseUIKey(_ bytes: [UInt8]) -> (UIKey, Int) {
         if bytes.count >= 3 && bytes[1] == 0x5B { // ESC [ ...
             if bytes[2] == 0x41 { return (.up, 3) }     // 'A'
             if bytes[2] == 0x42 { return (.down, 3) }   // 'B'
+            if bytes[2] == 0x44 { return (.left, 3) }    // 'D'
+            if bytes[2] == 0x43 { return (.right, 3) }   // 'C'
             return (.other, 3)
         }
         if bytes.count >= 2 { return (.other, 2) }
@@ -98,6 +105,8 @@ func parseUIKey(_ bytes: [UInt8]) -> (UIKey, Int) {
     case 0x72: return (.reminders, 1) // 'r'
     case 0x42: return (.toggleBacklog, 1) // 'B'
     case 0x43: return (.toggleCompleted, 1) // 'C'
+    case 0x68: return (.left, 1)      // 'h'
+    case 0x6C: return (.right, 1)     // 'l'
     case 0x77: return (.work, 1)      // 'w'
     case 0x71, 0x51: return (.quit, 1) // 'q', 'Q'
     case 0x0D, 0x0A: return (.enter, 1) // CR / LF
@@ -148,8 +157,9 @@ func parseUIKey(_ bytes: [UInt8]) -> (UIKey, Int) {
 ///   .help / movement / anything   -> ignored (selection, help, mode untouched)
 ///
 /// Field-picker mode (after .edit / .enter):
-///   .up / .down (arrows/k/j)      -> move fieldPickerIndex within [0, 1]
-///                                    (clamped)
+///   .left / .right (h/l, left/right arrows) -> move fieldPickerIndex
+///                                    within [0, 1] (clamped); j/k and
+///                                    arrow up/down are ignored here
 ///   .enter                        -> emit .editTask(taskId: selected, field:
 ///                                    chosen); mode -> normal, index reset to 0.
 ///                                    With no selected task: cancel out.
@@ -287,7 +297,8 @@ private func reduceNormalModeKey(
         intent = .quit
     case .confirm, .cancel:
         break // not meaningful in normal mode — ignore
-    case .other:
+    default:
+        // .other, .left, .right — ignored in normal mode.
         break
     }
     return (next, intent)
@@ -298,7 +309,7 @@ let fieldPickerFields: [EditField] = [.title, .description]
 
 /// Reduces a key in field-picker mode (edit flow pending). The selection is
 /// frozen for the rest of the picker; the only thing that moves is the picker
-/// index (up/down). Confirming closes the picker and emits the editTask intent;
+/// index (left/right). Confirming closes the picker and emits the editTask intent;
 /// cancel closes it silently; anything else is ignored.
 private func reduceFieldPickerModeKey(
     _ key: UIKey, next: TaskUI, selectedId: Int?
@@ -307,9 +318,9 @@ private func reduceFieldPickerModeKey(
     var intent: UIIntent = .none
 
     switch key {
-    case .up:
+    case .left:
         next.fieldPickerIndex = max(0, next.fieldPickerIndex - 1)
-    case .down:
+    case .right:
         next.fieldPickerIndex = min(fieldPickerFields.count - 1, next.fieldPickerIndex + 1)
     case .enter:
         // Confirm → edit intent for the selected field. If the list shrank

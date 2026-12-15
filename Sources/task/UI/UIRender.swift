@@ -123,16 +123,16 @@ func uiStatusBarLine(model: TaskUI, width: Int) -> String {
 
 /// The status-bar line drawn in the last row when the model is in the field
 /// picker: the two selectable fields with a `> ` on the selected one, then the
-/// `Enter choose   Esc cancel` hints. Truncates to `width` (never splitting an
-/// ANSI escape). Does not depend on any selected task — safe with an empty
-/// list (the reducer simply will not enter this mode then).
+/// `h/l choose   Enter edit   Esc cancel` hints. Truncates to `width` (never
+/// splitting an ANSI escape). Does not depend on any selected task — safe with
+/// an empty list (the reducer simply will not enter this mode then).
 func uiFieldPickerLine(model: TaskUI, width: Int) -> String {
     let options = ["title", "description"]
     let selected = max(0, min(model.fieldPickerIndex, options.count - 1))
     let fields = options.enumerated().map { index, option in
         (index == selected ? "> " : "  ") + option
     }.joined(separator: "   ")
-    let line = "Edit:  \(fields)   |   \(taskUIDim)Enter choose   Esc cancel\(taskUIReset)"
+    let line = "Edit:  \(fields)   |   \(taskUIDim)h/l choose   Enter edit   Esc cancel\(taskUIReset)"
     return truncateLine(line, width: width)
 }
 
