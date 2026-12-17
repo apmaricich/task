@@ -89,7 +89,8 @@ func parseUIInputKey(_ bytes: [UInt8]) -> (UIInputKey, Int) {
 /// is handled, and no task is ever created here — the `.addTask` intent is the
 /// only channel, exactly like toggleDone/deleteTask.
 ///
-/// Rules (the purpose of the input — .add or .search — branches everything):
+/// Rules (the purpose of the input — .add, .addBacklog or .search — branches
+/// everything):
 /// .add purpose (slice 3 — unchanged):
 ///   .append(let ch) -> inputText += ch (intent .none)
 ///   .backspace      -> remove the last char (no-op when empty) (intent .none)
@@ -100,6 +101,12 @@ func parseUIInputKey(_ bytes: [UInt8]) -> (UIInputKey, Int) {
 ///                         intent .addTask(title: normalized)
 ///   .cancel         -> mode .normal, inputText "", .none
 ///   .other          -> everything unchanged, .none
+/// .addBacklog purpose (task #136):
+///   identical to .add — append/backspace/enter/cancel — except Enter emits
+///   .addTask(title: normalized, tags: [first configured backlog tag]).
+///   The only difference is the Enter intent; the prompt stays open on an
+///   empty/whitespace title and cancel returns to normal with the input
+///   cleared.
 /// .search purpose (slice 5 — the filter is live):
 ///   .append(let ch) / .backspace -> inputText tracks the typed text AND
 ///                       searchText is synced to it on every keystroke, so
@@ -116,6 +123,8 @@ func reduceUIInputKey(_ key: UIInputKey, _ model: TaskUI) -> (TaskUI, UIIntent) 
         return reduceSearchInputKey(key, model)
     case .add:
         return reduceAddInputKey(key, model)
+    case .addBacklog:
+        return reduceAddBacklogInputKey(key, model)
     }
 }
 
@@ -155,6 +164,22 @@ private func reduceSearchInputKey(_ key: UIInputKey, _ model: TaskUI) -> (TaskUI
 
 /// Reduces a key press in add-purpose input mode (slice 3 — unchanged).
 private func reduceAddInputKey(_ key: UIInputKey, _ model: TaskUI) -> (TaskUI, UIIntent) {
+    reduceOneShotTitleInputKey(key, model, tags: [])
+}
+
+/// Reduces a key press in backlog-add-purpose input mode (task #136). Identical
+/// to the add flow — the only difference is the Enter intent, which tags the
+/// new task with the FIRST configured backlog tag (never more).
+private func reduceAddBacklogInputKey(_ key: UIInputKey, _ model: TaskUI) -> (TaskUI, UIIntent) {
+    let tags = model.backlogTags.first.map { [$0] } ?? []
+    return reduceOneShotTitleInputKey(key, model, tags: tags)
+}
+
+/// Shared for the add and backlog-add purposes: a one-shot title prompt.
+/// Append/backspace track the prompt; Enter normalizes and emits .addTask
+/// with the given tags (staying in input mode on an empty title); cancel
+/// returns to normal with the input cleared.
+private func reduceOneShotTitleInputKey(_ key: UIInputKey, _ model: TaskUI, tags: [String]) -> (TaskUI, UIIntent) {
     var next = model
 
     switch key {
@@ -174,7 +199,7 @@ private func reduceAddInputKey(_ key: UIInputKey, _ model: TaskUI) -> (TaskUI, U
         }
         next.mode = .normal
         next.inputText = ""
-        return (next, .addTask(title: normalized))
+        return (next, .addTask(title: normalized, tags: tags))
     case .cancel:
         next.mode = .normal
         next.inputText = ""

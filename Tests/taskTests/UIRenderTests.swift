@@ -182,10 +182,10 @@ final class UILayoutRenderTests: XCTestCase {
 
 final class UIStatusBarTests: XCTestCase {
     func testNormalHintsMentionSlice2Keys() {
-        // The hints string is ~121 cols — at a 100-col pane it truncates
+        // The hints string is ~142 cols — at a 100-col pane it truncates
         // (honest — the help overlay is the full table), so this test uses a
         // width where the whole list shows.
-        let bar = uiStatusBarLine(model: model(), width: 140)
+        let bar = uiStatusBarLine(model: model(), width: 150)
         XCTAssertTrue(bar.contains("Space done"))
         XCTAssertTrue(bar.contains("p pin"))
         XCTAssertTrue(bar.contains("d delete"))
@@ -205,8 +205,8 @@ final class UIStatusBarTests: XCTestCase {
     }
 
     func testFullHintsSurviveAtWideWidths() {
-        // >= the threshold the full honest set is used, and it fits at 140.
-        let bar = uiStatusBarLine(model: model(), width: 140)
+        // >= the threshold the full honest set is used, and it fits at 150.
+        let bar = uiStatusBarLine(model: model(), width: 150)
         XCTAssertTrue(bar.contains("Space done"))
         XCTAssertTrue(bar.contains("/ search"))
         XCTAssertTrue(bar.contains("r reminders"))
@@ -610,6 +610,87 @@ final class UISearchInputLineTests: XCTestCase {
     func testLineTruncatesToWidth() {
         let line = uiInputLine(model: searchState(inputText: String(repeating: "x", count: 200)), width: 40)
         XCTAssertLessThanOrEqual(visibleWidth(line), 40)
+    }
+}
+
+// MARK: - Backlog add render (task #136)
+
+final class UIBacklogAddRenderTests: XCTestCase {
+    private func backlogState(inputText: String = "") -> TaskUI {
+        var state = model(tasks: [detailTask()], selection: 0)
+        state.mode = .input
+        state.inputPurpose = .addBacklog
+        state.inputText = inputText
+        return state
+    }
+
+    func testFullHintsContainBacklogKey() {
+        // >= the width threshold: the full wording, including the backlog key.
+        let hints = uiNormalModeHints(width: 100)
+        XCTAssertTrue(hints.contains("b backlog"), "expected the full-width 'b backlog' hint: \(hints)")
+    }
+
+    func testCompactHintsContainBacklogKeyAlongsideOthers() {
+        // Below the threshold: every key still listed, verbs dropped.
+        let hints = uiNormalModeHints(width: 40)
+        XCTAssertTrue(hints.contains("b"), "expected the compact b key: \(hints)")
+        XCTAssertTrue(hints.contains("j/k"))
+        XCTAssertTrue(hints.contains("Enter"))
+        XCTAssertTrue(hints.contains("Space"))
+        XCTAssertTrue(hints.contains("d"))
+        XCTAssertTrue(hints.contains("/"))
+        XCTAssertTrue(hints.contains("r"))
+        XCTAssertTrue(hints.contains("?"))
+        XCTAssertTrue(hints.contains("q"))
+        // The verbs must still be dropped — the compact set is bare keys.
+        XCTAssertFalse(hints.contains("backlog"), "compact form drops the verbs: \(hints)")
+    }
+
+    func testHelpOverlayDocumentsBacklogAddKey() {
+        let lines = uiHelpOverlayLines(width: 60)
+        let joined = lines.joined(separator: "\n")
+        let backlogLine = lines.first { line in
+            let unboxed = line.replacingOccurrences(of: "|", with: "").trimmingCharacters(in: .whitespaces)
+            return unboxed.hasPrefix("b") && unboxed.contains("backlog")
+        }
+        XCTAssertNotNil(backlogLine, "expected a bare 'b' key line: \(lines)")
+        XCTAssertTrue(joined.contains("add to backlog"), "expected the backlog verb: \(joined)")
+    }
+
+    func testBacklogInputLineShowsMarkerAndTypedText() {
+        let line = uiInputLine(model: backlogState(inputText: "ship"), width: 80)
+        XCTAssertTrue(line.contains("Title: "), "expected the add prompt: \(line)")
+        XCTAssertTrue(line.contains("(backlog)"), "expected the backlog marker: \(line)")
+        XCTAssertTrue(line.contains("\u{258f}"), "expected the cursor block: \(line)")
+        XCTAssertTrue(line.contains("ship"), "expected the typed text: \(line)")
+        XCTAssertFalse(line.contains("Search:"), "the add prompt must not read Search: \(line)")
+    }
+
+    func testBacklogInputLineMarkerIsDimmed() {
+        let line = uiInputLine(model: backlogState(inputText: "x"), width: 80)
+        XCTAssertTrue(line.contains("\u{1b}[2m(backlog)"), "expected the dim marker: \(line)")
+    }
+
+    func testBacklogInputLineEmptyTitleShowsRequiredHint() {
+        let line = uiInputLine(model: backlogState(inputText: ""), width: 80)
+        XCTAssertTrue(line.contains("(title required)"), "expected the red required hint: \(line)")
+        XCTAssertTrue(line.contains("(backlog)"), "the marker must still show: \(line)")
+        XCTAssertFalse(line.contains("Search:"), "the add prompt must not read Search: \(line)")
+    }
+
+    func testBacklogInputLineWhitespaceTitleShowsRequiredHint() {
+        let line = uiInputLine(model: backlogState(inputText: "   \n  "), width: 80)
+        XCTAssertTrue(line.contains("(title required)"), "expected the red required hint: \(line)")
+    }
+
+    func testPlainAddHasNoBacklogMarker() {
+        var state = model(tasks: [detailTask()], selection: 0)
+        state.mode = .input
+        state.inputText = "x"
+        let line = uiInputLine(model: state, width: 80)
+        XCTAssertFalse(line.contains("(backlog)"), "plain add must not show the backlog marker: \(line)")
+        XCTAssertTrue(line.contains("Title: "))
+        XCTAssertTrue(line.contains("x"))
     }
 }
 

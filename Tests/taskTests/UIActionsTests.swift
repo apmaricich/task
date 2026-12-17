@@ -198,6 +198,76 @@ final class UIActionMutationsTests: XCTestCase {
         }
     }
 
+    // MARK: - Backlog add (b → inline title prompt → Enter)
+
+    func testBacklogAddPersistsFirstConfiguredBacklogTag() {
+        store.setConfigTags("backlogTags", tags: ["#backlog"])
+        let added = store.add(title: "Backlog task", description: "", tags: ["#backlog"])
+
+        let stored = store.getTask(id: added.id)
+        XCTAssertNotNil(stored)
+        XCTAssertTrue(stored?.tags.contains("#backlog") ?? false)
+    }
+
+    func testBacklogAddAppliesOnlyTheFirstConfiguredTag() {
+        // Multiple configured tags — only the first is applied (mirrors the
+        // reducer's .addBacklog Enter intent).
+        store.setConfigTags("backlogTags", tags: ["#backlog", "#urgent"])
+        let added = store.add(title: "Backlog task", description: "", tags: ["#backlog"])
+
+        let stored = store.getTask(id: added.id)
+        XCTAssertTrue(stored?.tags.contains("#backlog") ?? false)
+        XCTAssertFalse(stored?.tags.contains("#urgent") ?? true)
+    }
+
+    func testBacklogAddedTaskIsVisibleAfterReloadAndSelectable() {
+        store.setConfigTags("backlogTags", tags: ["#backlog"])
+        let added = store.add(title: "Backlog task", description: "", tags: ["#backlog"])
+
+        // Mirror the host's refresh path: a fresh TaskUI built from the same
+        // store (what applyUIIntent + reloadFromStore do after add). A backlog
+        // task is hidden by default, so the host must surface it explicitly.
+        var model = TaskUI()
+        model.showBacklog = true
+        model.refreshed(
+            tasks: store.list(),
+            sortField: store.getSortField(),
+            pinTags: store.getPinTags(),
+            backlogTags: store.getBacklogTags(),
+            agentTags: store.getAgentTags(),
+            reminders: store.reminders()
+        )
+
+        let index = model.rows.firstIndex(where: { $0.task.id == added.id })
+        XCTAssertNotNil(index)
+        if let index = index {
+            model.selection = index
+            XCTAssertEqual(model.selectedTask?.id, added.id)
+            XCTAssertEqual(model.selectedTask?.title, "Backlog task")
+        }
+    }
+
+    func testBacklogAddedTaskIsHiddenByDefaultUntilBacklogIsShown() {
+        store.setConfigTags("backlogTags", tags: ["#backlog"])
+        let added = store.add(title: "Backlog task", description: "", tags: ["#backlog"])
+
+        var model = TaskUI()
+        model.refreshed(
+            tasks: store.list(),
+            sortField: store.getSortField(),
+            pinTags: store.getPinTags(),
+            backlogTags: store.getBacklogTags(),
+            agentTags: store.getAgentTags(),
+            reminders: store.reminders()
+        )
+
+        // Hidden by default — the host shows backlog only when showBacklog is on.
+        XCTAssertNil(model.rows.firstIndex(where: { $0.task.id == added.id }))
+
+        model.showBacklog = true
+        XCTAssertNotNil(model.rows.first(where: { $0.task.id == added.id }))
+    }
+
     // MARK: - Edit (Enter/e → field picker → $VISUAL → store.update)
 
     func testSavedEditedTaskReloadsAndSelectionKeepsItVisible() {

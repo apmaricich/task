@@ -28,6 +28,8 @@ enum UIKey: Int, Equatable {
     case work = 20
     case left = 21
     case right = 22
+    // Slice 6 — the backlog add prompt.
+    case backlogAdd = 23
 }
 // swiftlint:enable identifier_name
 
@@ -40,7 +42,7 @@ enum UIIntent: Equatable {
     case togglePin(taskId: Int)
     case toggleWorking(taskId: Int)
     case deleteTask(taskId: Int)
-    case addTask(title: String)
+    case addTask(title: String, tags: [String] = [])
     case editTask(taskId: Int, field: EditField)
     case quit
 }
@@ -64,6 +66,7 @@ enum UIIntent: Equatable {
 ///   ?                -> .help
 ///   q / Q            -> .quit
 ///   a                -> .add
+///   b                -> .backlogAdd
 ///   Enter (CR/LF)    -> .enter
 ///   e                 -> .edit
 ///   /                 -> .search
@@ -100,6 +103,7 @@ func parseUIKey(_ bytes: [UInt8]) -> (UIKey, Int) {
     case 0x6E, 0x4E, 0x63: return (.cancel, 1) // 'n', 'N', 'c'
     case 0x3F: return (.help, 1)    // '?'
     case 0x61: return (.add, 1)     // 'a'
+    case 0x62: return (.backlogAdd, 1) // 'b'
     case 0x65: return (.edit, 1)    // 'e'
     case 0x2F: return (.search, 1)  // '/'
     case 0x72: return (.reminders, 1) // 'r'
@@ -132,6 +136,10 @@ func parseUIKey(_ bytes: [UInt8]) -> (UIKey, Int) {
 ///                                    .input, inputPurpose .add, inputText
 ///                                    cleared, help closed); no selected task
 ///                                    required
+///   .backlogAdd                   -> open the inline title prompt exactly like .add (mode
+///                                    .input, inputPurpose .addBacklog, inputText cleared,
+///                                    help closed); only when backlogTags are configured —
+///                                    otherwise ignored entirely; no selected task required
 ///   .search                       -> open the inline search prompt (mode
 ///                                    .input, inputPurpose .search, inputText
 ///                                    = current searchText, help closed);
@@ -209,11 +217,11 @@ func reduceUIKey(_ key: UIKey, _ model: TaskUI, count: Int) -> (TaskUI, UIIntent
 }
 
 /// Handles the normal-mode in-memory cases: opening an inline prompt (add /
-/// search — no selected task required, help closes, the selection stays
-/// put), the reminders panel + visibility toggles (pure in-memory flips —
-/// no intent), and Esc (help closes first, then an active search filter is
-/// cleared, then nothing). Returns the possibly-mutated model; the caller
-/// keeps the returned intent (`.none` for all of these).
+/// backlog-add / search — no selected task required, help closes, the
+/// selection stays put), the reminders panel + visibility toggles (pure
+/// in-memory flips — no intent), and Esc (help closes first, then an active
+/// search filter is cleared, then nothing). Returns the possibly-mutated
+/// model; the caller keeps the returned intent (`.none` for all of these).
 private func reduceNormalInMemoryKey(_ key: UIKey, _ model: inout TaskUI) -> TaskUI {
     var next = model
     switch key {
@@ -221,6 +229,15 @@ private func reduceNormalInMemoryKey(_ key: UIKey, _ model: inout TaskUI) -> Tas
         // Open the inline title prompt.
         next.mode = .input
         next.inputPurpose = .add
+        next.inputText = ""
+        next.showHelp = false
+    case .backlogAdd:
+        // Open the inline title prompt for a backlog task — same shape as
+        // .add, but ONLY when backlogTags are configured (otherwise the key is
+        // ignored, exactly like pin/work with no tags configured).
+        guard !next.backlogTags.isEmpty else { return next }
+        next.mode = .input
+        next.inputPurpose = .addBacklog
         next.inputText = ""
         next.showHelp = false
     case .search:
@@ -274,7 +291,7 @@ private func reduceNormalModeKey(
         if let id = selectedId, !next.pinTags.isEmpty { intent = .togglePin(taskId: id) }
     case .work:
         if let id = selectedId, !next.agentTags.isEmpty { intent = .toggleWorking(taskId: id) }
-    case .add, .search, .reminders, .toggleBacklog, .toggleCompleted, .escape:
+    case .add, .backlogAdd, .search, .reminders, .toggleBacklog, .toggleCompleted, .escape:
         // The in-memory cases (prompt opening + panel/visibility toggles +
         // Esc) — see reduceNormalInMemoryKey.
         next = reduceNormalInMemoryKey(key, &next)

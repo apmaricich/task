@@ -317,10 +317,10 @@ private func applyUIIntent(
         _ = store.delete(id: id)
         reloadFromStore(store: store, model: &model)
         return false
-    case .addTask(let title):
+    case .addTask(let title, let tags):
         // Description is intentionally empty — the optional description
         // prompt is deferred to a later slice (editable via the edit flow).
-        let added = store.add(title: title, description: "")
+        let added = store.add(title: title, description: "", tags: tags)
         reloadFromStore(store: store, model: &model)
         // Select the newly added task when it is visible — it may be hidden
         // by visibility filters (backlog/completed), never crash then.

@@ -83,6 +83,7 @@ reminders panel (`r`) can be toggled on.
 | `p` | Pin / unpin |
 | `w` | Toggle the working tag (first configured agent tag) |
 | `a` | Add: inline title prompt |
+| `b` | Add: inline title prompt → task tagged with the first configured backlog tag |
 | `d` | Delete (inline `y` confirm) |
 | `/` | Search: live title/description/tags filter |
 | `r` | Toggle the reminders panel (view-only) |
@@ -91,7 +92,7 @@ reminders panel (`r`) can be toggled on.
 | `Esc` | Close the help overlay, otherwise clear the active search filter |
 | `q` | Quit (restores the terminal) |
 
-**Modes.** Normal, confirm (`d`), input (add prompt / search filter), field
+**Modes.** Normal, confirm (`d`), input (add / backlog-add prompt / search filter), field
 picker (edit), and help overlay.
 
 **Edit flow.** `Enter` / `e` opens a small field picker (`Edit: > title   description`):

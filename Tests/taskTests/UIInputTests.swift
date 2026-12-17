@@ -320,3 +320,57 @@ final class SearchPurposeUIInputTests: XCTestCase {
         XCTAssertEqual(state.inputPurpose, .add)
     }
 }
+
+// MARK: - Backlog add purpose (task #136)
+
+final class BacklogAddPurposeUIInputTests: XCTestCase {
+    private func backlogModel(inputText: String = "", backlogTags: [String] = ["#backlog"]) -> TaskUI {
+        var state = TaskUI()
+        state.mode = .input
+        state.inputPurpose = .addBacklog
+        state.inputText = inputText
+        state.backlogTags = backlogTags
+        return state
+    }
+
+    func testAppendTracksInputText() {
+        let (next, intent) = reduceUIInputKey(.append("a"), backlogModel(inputText: "hi"))
+        XCTAssertEqual(next.inputText, "hia")
+        XCTAssertEqual(next.mode, .input)
+        XCTAssertEqual(intent, .none)
+    }
+
+    func testBackspaceTracksInputText() {
+        let (next, _) = reduceUIInputKey(.backspace, backlogModel(inputText: "hi"))
+        XCTAssertEqual(next.inputText, "h")
+    }
+
+    func testEnterNormalizesTitleAndEmitsAddTaskWithFirstBacklogTag() {
+        // Multiple tags configured — only the FIRST is applied.
+        let (next, intent) = reduceUIInputKey(.enter, backlogModel(inputText: "  ship it  ", backlogTags: ["#backlog", "#urgent"]))
+        XCTAssertEqual(next.mode, .normal)
+        XCTAssertEqual(next.inputText, "")
+        XCTAssertEqual(intent, .addTask(title: "ship it", tags: ["#backlog"]))
+    }
+
+    func testEnterOnWhitespaceOnlyTitleStaysInInputMode() {
+        let (next, intent) = reduceUIInputKey(.enter, backlogModel(inputText: "   "))
+        XCTAssertEqual(next.mode, .input)
+        XCTAssertEqual(next.inputText, "   ")
+        XCTAssertEqual(intent, .none)
+    }
+
+    func testCancelReturnsToNormalAndClearsInput() {
+        let (next, intent) = reduceUIInputKey(.cancel, backlogModel(inputText: "draft"))
+        XCTAssertEqual(next.mode, .normal)
+        XCTAssertEqual(next.inputText, "")
+        XCTAssertEqual(intent, .none)
+    }
+
+    func testOtherKeyLeavesModelUnchanged() {
+        let (next, intent) = reduceUIInputKey(.other, backlogModel(inputText: "draft"))
+        XCTAssertEqual(next.inputText, "draft")
+        XCTAssertEqual(next.mode, .input)
+        XCTAssertEqual(intent, .none)
+    }
+}

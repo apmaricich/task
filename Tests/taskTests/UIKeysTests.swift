@@ -710,10 +710,12 @@ final class Slice5ParseUIKeyTests: XCTestCase {
         XCTAssertEqual(consumed, 1)
     }
 
-    func testLowercaseBIsStillOther() {
-        // 'b' is NOT bound in this slice — it keeps its .other meaning.
-        let (key, _) = parseUIKey([0x62])
-        XCTAssertEqual(key, .other)
+    func testLowercaseBIsBacklogAdd() {
+        // 'b' opens the backlog-add prompt (task #136) — an inline title
+        // prompt whose Enter tag joins the first configured backlog tag.
+        let (key, consumed) = parseUIKey([0x62])
+        XCTAssertEqual(key, .backlogAdd)
+        XCTAssertEqual(consumed, 1)
     }
 
     func testLowercaseRDoesNotCollideWithReminders() {
@@ -823,7 +825,7 @@ final class Slice5ReducerTests: XCTestCase {
     func testSearchAndVisibilityKeysAreIgnoredInConfirmMode() {
         var state = model(selection: 1)
         state.mode = .confirm
-        for key: UIKey in [.search, .reminders, .toggleBacklog, .toggleCompleted] {
+        for key: UIKey in [.search, .reminders, .toggleBacklog, .toggleCompleted, .backlogAdd] {
             let (after, intent) = reduceUIKey(key, state, count: 5)
             XCTAssertEqual(after.mode, .confirm, "\(key) must not close confirm")
             XCTAssertEqual(after.selection, 1)
@@ -835,12 +837,88 @@ final class Slice5ReducerTests: XCTestCase {
         var state = model(selection: 1)
         state.mode = .fieldPicker
         state.fieldPickerIndex = 1
-        for key: UIKey in [.search, .reminders, .toggleBacklog, .toggleCompleted] {
+        for key: UIKey in [.search, .reminders, .toggleBacklog, .toggleCompleted, .backlogAdd] {
             let (after, intent) = reduceUIKey(key, state, count: 5)
             XCTAssertEqual(after.mode, .fieldPicker, "\(key) must not close the picker")
             XCTAssertEqual(after.fieldPickerIndex, 1)
             XCTAssertEqual(after.selection, 1)
             XCTAssertEqual(intent, .none)
         }
+    }
+}
+
+// MARK: - Backlog add (b — task #136)
+
+/// The 'b' key opens the same inline title prompt as 'a' — but the created
+/// task is tagged with the first configured backlogTag. The reducer guards
+/// on a non-empty backlogTags: with none configured the key is ignored
+/// entirely (no prompt, no intent), exactly like pin/work with no tags.
+final class BacklogAddTests: XCTestCase {
+    private func model(selection: Int = 0, showHelp: Bool = false, backlogTags: [String]) -> TaskUI {
+        var state = TaskUI()
+        state.tasks = (1...5).map { makeTask(id: $0, createdDate: Double($0)) }
+        state.selection = selection
+        state.showHelp = showHelp
+        state.backlogTags = backlogTags
+        return state
+    }
+
+    func testBacklogAddOpensBacklogInputPrompt() {
+        var state = model(selection: 2, showHelp: true, backlogTags: ["#backlog"])
+        state.inputText = "stale draft"
+        let (after, intent) = reduceUIKey(.backlogAdd, state, count: 5)
+        XCTAssertEqual(after.mode, .input)
+        XCTAssertEqual(after.inputPurpose, .addBacklog)
+        XCTAssertEqual(after.inputText, "")
+        XCTAssertFalse(after.showHelp)
+        XCTAssertEqual(after.selection, 2, "selection untouched")
+        XCTAssertEqual(intent, .none)
+    }
+
+    func testBacklogAddWorksWithEmptyList() {
+        // No selected task required — same as 'a'.
+        let (after, intent) = reduceUIKey(.backlogAdd, model(selection: 0, backlogTags: ["#backlog"]), count: 0)
+        XCTAssertEqual(after.mode, .input)
+        XCTAssertEqual(after.inputPurpose, .addBacklog)
+        XCTAssertEqual(after.inputText, "")
+        XCTAssertEqual(after.selection, 0, "empty list keeps the selection at 0")
+        XCTAssertEqual(intent, .none)
+    }
+
+    func testBacklogAddIgnoredWhenNoBacklogTagsAreConfigured() {
+        // Empty backlogTags — the key is ignored entirely: no prompt, no mode
+        // change, no intent, everything else untouched.
+        var state = model(selection: 2, showHelp: true, backlogTags: [])
+        state.inputText = "stale draft"
+        let before = state
+        let (after, intent) = reduceUIKey(.backlogAdd, state, count: 5)
+        XCTAssertEqual(after.mode, .normal)
+        XCTAssertEqual(after.inputPurpose, before.inputPurpose)
+        XCTAssertEqual(after.inputText, "stale draft")
+        XCTAssertTrue(after.showHelp)
+        XCTAssertEqual(after.selection, 2)
+        XCTAssertEqual(intent, .none)
+    }
+
+    func testBacklogAddIgnoredWithEmptyListAndNoTags() {
+        // Empty list AND no tags — still ignored, nothing changes.
+        var state = model(selection: 0, backlogTags: [])
+        state.tasks = []
+        let (after, intent) = reduceUIKey(.backlogAdd, state, count: 0)
+        XCTAssertEqual(after.mode, .normal)
+        XCTAssertEqual(after.inputText, "")
+        XCTAssertEqual(after.selection, 0)
+        XCTAssertEqual(intent, .none)
+    }
+
+    func testBacklogAddStaysIgnoredInConfirmMode() {
+        // The reducer stays total: 'b' while confirming is ignored.
+        var state = model(selection: 1, backlogTags: ["#backlog"])
+        state.mode = .confirm
+        let (after, intent) = reduceUIKey(.backlogAdd, state, count: 5)
+        XCTAssertEqual(after.mode, .confirm)
+        XCTAssertEqual(after.inputPurpose, .add)
+        XCTAssertEqual(after.selection, 1)
+        XCTAssertEqual(intent, .none)
     }
 }

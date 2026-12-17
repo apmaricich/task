@@ -32,12 +32,12 @@ final class ScanTests: XCTestCase {
     }
 
     /// Serialize a tasks.json object from a tasks array and optional backlog tags.
-    private func makeTasksJson(tasks: [[String: Any]], backlogTags: [String]? = nil) -> String {
+    private func makeTasksJson(tasks: [[String: Any]], backlogTags: [String]? = nil) throws -> String {
         var obj: [String: Any] = ["tasks": tasks]
         if let backlogTags = backlogTags {
             obj["config"] = ["backlogTags": backlogTags]
         }
-        let data = try! JSONSerialization.data(withJSONObject: obj)
+        let data = try JSONSerialization.data(withJSONObject: obj)
         return String(data: data, encoding: .utf8)!
     }
 

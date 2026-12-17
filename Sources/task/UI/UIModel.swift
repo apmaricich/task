@@ -14,11 +14,16 @@ enum UIMode: Int, Equatable {
 }
 
 /// The purpose of the inline single-line input mode. The input reducer is
-/// purpose-aware: the add prompt enters a one-shot title; the search prompt
-/// drives the live search filter (searchText stays in sync as you type).
+/// purpose-aware: the add prompt enters a one-shot title; the backlog-add
+/// prompt enters a one-shot title tagged with the first configured backlog
+/// tag; the search prompt drives the live search filter (searchText stays in
+/// sync as you type).
 enum InputPurpose: Equatable {
     /// Slice 3 — the add prompt: Enter normalizes and emits .addTask.
     case add
+    /// Task #136 — the backlog-add prompt: Enter normalizes and emits .addTask
+    /// with the first configured backlog tag.
+    case addBacklog
     /// Slice 5 — the search filter: every keystroke re-filters the list live.
     case search
 }

@@ -80,7 +80,7 @@ func uiHeaderLine(headerCounts: ListHeaderCounts, pinCount: Int, width: Int, sea
 }
 
 /// Width threshold between the full and compact hint sets. At or above this
-/// width the status bar shows every key with its verb (the ~121-col string);
+/// width the status bar shows every key with its verb (the ~142-col string);
 /// below it the status bar shows the compact set instead, so the tail of the
 /// hints (help / quit) survives narrow panes.
 let uiFullHintsWidthThreshold = 100
@@ -88,14 +88,14 @@ let uiFullHintsWidthThreshold = 100
 /// The honest normal-mode key hints: every key that actually does something,
 /// in a fixed order. At width >= uiFullHintsWidthThreshold the full wording
 /// is used; below it a compact single-letter set — every key still listed,
-/// just with the verbs dropped (the compact form is ~47 cols, so it survives
+/// just with the verbs dropped (the compact form is ~55 cols, so it survives
 /// narrow panes). The whole string is truncated at the call site (the hints
 /// are dimmed) — nothing in it is hidden or faked.
 func uiNormalModeHints(width: Int) -> String {
     if width >= uiFullHintsWidthThreshold {
-        return "j/k move   Enter edit   Space done   p pin   w work   a add   d delete   / search   r reminders   B/C visibility   ? help   q quit"
+        return "j/k move   Enter edit   Space done   p pin   w work   a add   b backlog   d delete   / search   r reminders   B/C visibility   ? help   q quit"
     }
-    return "j/k   Enter   Space   p   w   a   d   /   r   ?   q"
+    return "j/k   Enter   Space   p   w   a   b   d   /   r   ?   q"
 }
 
 /// The status bar at the bottom — the honest hints for the current mode:
@@ -139,10 +139,12 @@ func uiFieldPickerLine(model: TaskUI, width: Int) -> String {
 /// The input line drawn in the last row of the frame when the model is in
 /// input mode. Add purpose: "Title: " + the typed text + a dim cursor block
 /// + a dim hints suffix (red "(title required)" when the text normalizes to
-/// empty — honest feedback). Search purpose: "Search: " + the typed text +
-/// the same cursor block + "Enter done   Esc clear" hints (an empty query is
-/// valid — it means "no filter", so no required-hint). Truncates to `width`
-/// (never splitting an ANSI escape).
+/// empty — honest feedback). Backlog-add purpose: the same "Title: " prompt
+/// plus a dim "(backlog)" marker ahead of the typed text — the red
+/// "(title required)" hint applies exactly as in the plain add case. Search
+/// purpose: "Search: " + the typed text + the same cursor block + "Enter done
+///   Esc clear" hints (an empty query is valid — it means "no filter", so no
+/// required-hint). Truncates to `width` (never splitting an ANSI escape).
 func uiInputLine(model: TaskUI, width: Int) -> String {
     let cursor = "\(taskUIDim)\u{258f}\(taskUIReset)"
 
@@ -156,14 +158,19 @@ func uiInputLine(model: TaskUI, width: Int) -> String {
         return truncateLine(line, width: width)
     }
 
+    // Backlog-add purpose: same prompt as plain add, plus a dim "(backlog)"
+    // marker ahead of the typed text — honest about what the prompt will
+    // create. Plain add leaves the marker empty, byte-identical to before.
+    let marker = model.inputPurpose == .addBacklog ? "\(taskUIDim)(backlog)\(taskUIReset) " : ""
+
     let hints = "\(taskUIDim)Enter save   Esc cancel\(taskUIReset)"
     let normalized = trimAndNormalizeFieldValue(model.inputText, forField: .title)
     let line: String
     if normalized.isEmpty {
         let hint = "\(taskUIRed)(title required)\(taskUIReset)"
-        line = "Title: \(hint) \(cursor)  \(hints)"
+        line = "Title: \(marker)\(hint) \(cursor)  \(hints)"
     } else {
-        line = "Title: \(model.inputText)\(cursor)  \(hints)"
+        line = "Title: \(marker)\(model.inputText)\(cursor)  \(hints)"
     }
     return truncateLine(line, width: width)
 }
@@ -358,6 +365,7 @@ func uiHelpOverlayLines(width: Int, searchActive: Bool = false) -> [String] {
         "p             pin / unpin",
         "w             toggle the working tag",
         "a             add: inline title prompt",
+        "b             add to backlog",
         "d             delete (inline confirm)",
         "/             search: title/description/tags",
         "r             toggle reminders panel",
