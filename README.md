@@ -69,7 +69,10 @@ detail rendered inline below it (narrow layout, < 100 columns). Pinned tasks
 come first, then working tasks (carrying an agent tag), then the rest; backlog
 and completed visibility follow the same rules the CLI list applies. Working
 tasks are highlighted with the CLI's green `>` indicator and orange title,
-and are hidden from the tag list (the highlight conveys them). An optional
+and are hidden from the tag list (the highlight conveys them). When the
+backlog is visible, the backlog tasks render as a separate group below the
+normal tasks under a dim `Backlog (n)` header (n = the number of visible
+backlog tasks) — a section divider, not a selectable row. An optional
 reminders panel (`r`) can be toggled on.
 
 **Keys.**

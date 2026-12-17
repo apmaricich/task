@@ -341,13 +341,23 @@ private func uiPanelHeight(model: TaskUI, height: Int, leaveListRow: Bool) -> In
 func uiListViewportRows(model: TaskUI, width: Int, height: Int) -> Int {
     guard height >= 3, width >= 4 else { return max(0, height - 3) }
     let panelHeight = uiPanelHeight(model: model, height: height, leaveListRow: !isWideLayout(width: width))
+    let base: Int
     if isWideLayout(width: width) {
-        return max(0, height - 3 - panelHeight)
+        base = max(0, height - 3 - panelHeight)
+    } else {
+        let detail = uiDetailBlock(model: model, width: width)
+        let budget = max(0, height - 3 - panelHeight - 1) // leave at least one list row
+        let detailCount = min(detail.count, budget)
+        base = max(1, height - 3 - panelHeight - detailCount)
     }
-    let detail = uiDetailBlock(model: model, width: width)
-    let budget = max(0, height - 3 - panelHeight - 1) // leave at least one list row
-    let detailCount = min(detail.count, budget)
-    return max(1, height - 3 - panelHeight - detailCount)
+    // The backlog section renders a dim header line inside the list region, so
+    // the list loses one row when the section exists — the header is never
+    // drawn over a task row. Floor at 1 so a tiny pane never yields a negative
+    // window. The single source of truth for the list viewport height: the
+    // host (scroll-window clamping) and renderTaskFrame both call this, so the
+    // two stay in agreement.
+    guard model.backlogSectionStart != nil else { return base }
+    return max(1, base - 1)
 }
 
 /// A bordered box drawn on top of the frame's BODY rows. It is drawn over the
@@ -393,20 +403,38 @@ func uiHelpOverlayLines(width: Int, searchActive: Bool = false) -> [String] {
 }
 
 /// Builds the list-column lines for the current window (or the empty-state
-/// line when there is nothing to show).
+/// line when there is nothing to show). When the window includes the backlog
+/// section, a dim header line (`  Backlog (n)`) is emitted BEFORE the first
+/// backlog row in the window — a section divider, not a row, so it is never
+/// selectable. The header truncates via truncateLine like every other line.
 private func uiListLines(model: TaskUI, width: Int, viewportRows: Int) -> [String] {
     if model.rows.isEmpty {
         return [uiEmptyStateLine(model: model, width: width)]
     }
-    return model.visibleRows(viewportRows: viewportRows).enumerated().map { offset, row in
-        let absoluteIndex = model.scrollOffset + offset
-        return uiRowLine(row: row, selected: absoluteIndex == model.selection, width: width, agentTags: model.agentTags)
+    let start = min(model.scrollOffset, model.rows.count - 1)
+    let end = min(model.rows.count, start + viewportRows)
+    var lines: [String] = []
+    for index in start..<end {
+        // The first backlog row in the window is either the window's first row
+        // (the window starts inside the backlog section) or the boundary row —
+        // the header is emitted before either, and never elsewhere.
+        if let boundary = model.backlogSectionStart, index >= boundary {
+            if index == start || index == boundary {
+                lines.append(truncateLine("\(taskUIDim)  Backlog (\(model.backlogRows))\(taskUIReset)", width: width))
+            }
+        }
+        let row = model.rows[index]
+        lines.append(uiRowLine(row: row, selected: index == model.selection, width: width, agentTags: model.agentTags))
     }
+    return lines
 }
 
 /// The body rows of the frame: the list column plus the detail pane, either
 /// side-by-side (wide) or stacked (narrow). The narrow layout subtracts the
-/// reminders panel's rows from the body, leaving ≥1 list row.
+/// reminders panel's rows from the body, leaving ≥1 list row. The list must
+/// be allowed to return more lines than viewportRows (the header + task rows
+/// when the backlog section is in the window); the frame-level bodyBudget
+/// truncates the tail as a safety net, never the header.
 private func renderBodyLines(model: TaskUI, width: Int, height: Int, viewportRows: Int, panelHeight: Int) -> [String] {
     if isWideLayout(width: width) {
         let listWidth = uiListColumnWidth(totalWidth: width)
@@ -414,7 +442,11 @@ private func renderBodyLines(model: TaskUI, width: Int, height: Int, viewportRow
         let list = uiListLines(model: model, width: listWidth, viewportRows: viewportRows)
         let detail = uiDetailBlock(model: model, width: detailWidth)
         var lines: [String] = []
-        for rowIndex in 0..<viewportRows {
+        // Use every drawn line (header + task rows) — never pad the list to
+        // viewportRows when uiListLines returned more (the header occupies
+        // its own line). Pad to viewportRows only when the list came back
+        // short (empty window, fewer rows than the viewport).
+        for rowIndex in 0..<max(viewportRows, list.count) {
             let left = padRight(rowIndex < list.count ? list[rowIndex] : "", width: listWidth)
             let right = rowIndex < detail.count ? padRight(detail[rowIndex], width: detailWidth) : ""
             lines.append(truncateLine(left + String(repeating: " ", count: uiGutterWidth) + right, width: width))
@@ -427,7 +459,9 @@ private func renderBodyLines(model: TaskUI, width: Int, height: Int, viewportRow
     let detailLines = Array(detailAll.prefix(budget))
     let list = uiListLines(model: model, width: width, viewportRows: viewportRows)
     var lines: [String] = []
-    for rowIndex in 0..<viewportRows {
+    // See the wide branch: use every drawn line (header + task rows) instead
+    // of clamping the list to viewportRows, padding only when it came back short.
+    for rowIndex in 0..<max(viewportRows, list.count) {
         lines.append(rowIndex < list.count ? list[rowIndex] : "")
     }
     lines.append(contentsOf: detailLines)

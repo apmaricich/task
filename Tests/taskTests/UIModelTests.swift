@@ -480,3 +480,183 @@ final class RefreshPreservesInMemoryStateTests: XCTestCase {
         XCTAssertEqual(state.searchText, "")
     }
 }
+
+// MARK: - Backlog section
+
+final class BacklogSectionTests: XCTestCase {
+    private func model(
+        tasks: [Task],
+        sortField: String = "id",
+        pinTags: [String] = [],
+        backlogTags: [String] = ["#backlog"],
+        agentTags: [String] = [],
+        showBacklog: Bool = true
+    ) -> TaskUI {
+        var state = TaskUI()
+        state.tasks = tasks
+        state.sortField = sortField
+        state.pinTags = pinTags
+        state.backlogTags = backlogTags
+        state.agentTags = agentTags
+        state.showBacklog = showBacklog
+        return state
+    }
+
+    func testPinnedBacklogTaskLandsInBacklogSectionAfterNormalRows() {
+        let state = model(
+            tasks: [
+                makeTask(id: 1, tags: ["#pin"]),
+                makeTask(id: 2),
+                makeTask(id: 3, tags: ["#working"]),
+                makeTask(id: 4, tags: ["#pin", "#backlog"]),
+                makeTask(id: 5, tags: ["#backlog"])
+            ],
+            pinTags: ["#pin"],
+            agentTags: ["#working"]
+        )
+
+        // Normal group: pinned(1), working(3), rest(2) — backlog group:
+        // pinned backlog(4), regular backlog(5).
+        XCTAssertEqual(state.rows.map { $0.task.id }, [1, 3, 2, 4, 5])
+        XCTAssertEqual(state.rows[3].task.id, 4)
+        XCTAssertTrue(state.rows[3].pinned)
+        XCTAssertFalse(state.rows[3].working)
+        XCTAssertEqual(state.rows[4].task.id, 5)
+        XCTAssertFalse(state.rows[4].pinned)
+        XCTAssertEqual(state.backlogSectionStart, 3)
+        XCTAssertEqual(state.backlogRows, 2)
+    }
+
+    func testBacklogSectionStartIsNilWhenNoBacklogTasks() {
+        let state = model(tasks: [makeTask(id: 1), makeTask(id: 2)])
+
+        XCTAssertNil(state.backlogSectionStart)
+        XCTAssertEqual(state.backlogRows, 0)
+    }
+
+    func testBacklogSectionStartIsNilWhenUnconfiguredBacklogTags() {
+        // No configured backlog tags — even tagged tasks are not backlog.
+        let state = model(
+            tasks: [makeTask(id: 1, tags: ["#backlog"]), makeTask(id: 2)],
+            backlogTags: []
+        )
+
+        XCTAssertNil(state.backlogSectionStart)
+        XCTAssertEqual(state.backlogRows, 0)
+    }
+
+    func testBacklogSectionStartEqualsNormalRowCountWhenBacklogExists() {
+        let state = model(
+            tasks: [
+                makeTask(id: 1),
+                makeTask(id: 2),
+                makeTask(id: 3),
+                makeTask(id: 4, tags: ["#backlog"])
+            ]
+        )
+
+        XCTAssertEqual(state.backlogSectionStart, 3)
+        XCTAssertEqual(state.backlogRows, 1)
+    }
+
+    func testBacklogSectionStartIsZeroWhenAllVisibleRowsAreBacklog() {
+        let state = model(
+            tasks: [
+                makeTask(id: 1, tags: ["#backlog"]),
+                makeTask(id: 2, tags: ["#backlog"])
+            ]
+        )
+
+        XCTAssertEqual(state.backlogSectionStart, 0)
+        XCTAssertEqual(state.rows.count, 2)
+        XCTAssertEqual(state.backlogRows, 2)
+    }
+
+    func testBacklogSectionStartIsNilWhenListIsEmpty() {
+        let state = model(tasks: [])
+
+        XCTAssertNil(state.backlogSectionStart)
+        XCTAssertEqual(state.backlogRows, 0)
+        XCTAssertTrue(state.rows.isEmpty)
+    }
+
+    func testNormalRowsPrecedeBacklogRowsRegardlessOfSortOrder() {
+        // The backlog task sorts FIRST under the active sort; the model must
+        // still place it in the backlog section after the normal rows.
+        var state = model(
+            tasks: [
+                makeTask(id: 1, title: "Zulu"),
+                makeTask(id: 2, title: "Alpha", tags: ["#backlog"]),
+                makeTask(id: 3, title: "Mango")
+            ],
+            sortField: "title"
+        )
+
+        // visibleTasks is unchanged: sort order, NOT normal-first grouped.
+        XCTAssertEqual(state.visibleTasks.map { $0.id }, [2, 3, 1])
+        // rows: normal group (sort order within it) then backlog group.
+        XCTAssertEqual(state.rows.map { $0.task.id }, [3, 1, 2])
+        XCTAssertEqual(state.backlogSectionStart, 2)
+        XCTAssertEqual(state.backlogRows, 1)
+    }
+
+    func testSortAppliesWithinEachGroup() {
+        // Sort by title WITHIN each group: normal tasks keep title order, and
+        // the backlog task (sorted first overall) still lands in the backlog
+        // group — the sort never crosses the section boundary.
+        var state = model(
+            tasks: [
+                makeTask(id: 1, title: "Zulu"),
+                makeTask(id: 2, title: "Alpha", tags: ["#backlog"]),
+                makeTask(id: 3, title: "Mango"),
+                makeTask(id: 4, title: "Zebra", tags: ["#backlog"])
+            ],
+            sortField: "title"
+        )
+
+        // visible: Alpha(2), Mango(3), Zebra(4), Zulu(1)
+        XCTAssertEqual(state.visibleTasks.map { $0.id }, [2, 3, 4, 1])
+        // normal: Mango(3), Zulu(1); backlog: Alpha(2), Zebra(4)
+        XCTAssertEqual(state.rows.map { $0.task.id }, [3, 1, 2, 4])
+        XCTAssertEqual(state.backlogSectionStart, 2)
+        XCTAssertEqual(state.backlogRows, 2)
+    }
+
+    func testBacklogRowCountNotAffectedByPinnedAndWorkingGrouping() {
+        let state = model(
+            tasks: [
+                makeTask(id: 1, tags: ["#backlog", "#pin"]),
+                makeTask(id: 2, tags: ["#backlog", "#working"]),
+                makeTask(id: 3, tags: ["#backlog"])
+            ],
+            pinTags: ["#pin"],
+            agentTags: ["#working"]
+        )
+
+        XCTAssertEqual(state.rows.map { $0.task.id }, [1, 2, 3])
+        XCTAssertEqual(state.backlogSectionStart, 0)
+        XCTAssertEqual(state.backlogRows, 3)
+        // Pinned backlog row keeps the pinned flag and comes first within the group.
+        XCTAssertTrue(state.rows[0].pinned)
+        XCTAssertFalse(state.rows[0].working)
+        XCTAssertFalse(state.rows[1].pinned)
+        XCTAssertTrue(state.rows[1].working)
+        XCTAssertFalse(state.rows[2].pinned)
+        XCTAssertFalse(state.rows[2].working)
+    }
+
+    func testVisibleTasksKeepsSortSemanticsWithBacklogVisible() {
+        let state = model(
+            tasks: [
+                makeTask(id: 1, title: "Zulu", tags: ["#backlog"]),
+                makeTask(id: 2, title: "Alpha"),
+                makeTask(id: 3, title: "Mango")
+            ],
+            sortField: "title"
+        )
+
+        XCTAssertEqual(state.visibleTasks.map { $0.title }, ["Alpha", "Mango", "Zulu"])
+        // ...while the flat rows group normal first.
+        XCTAssertEqual(state.rows.map { $0.task.id }, [2, 3, 1])
+    }
+}

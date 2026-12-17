@@ -59,6 +59,13 @@ func visibleTasksFor(_ tasks: [Task], backlogTags: [String], showBacklog: Bool, 
     filterListTasks(tasks: tasks, backlogTags: backlogTags, showBacklog: showBacklog, showCompleted: showCompleted)
 }
 
+/// Backlog predicate — a task is backlog when it carries at least one of the
+/// configured backlog tags. Shares the exact rule with the CLI's backlog
+/// visibility filter so the two never disagree.
+func isBacklogTask(_ task: Task, backlogTags: [String]) -> Bool {
+    !backlogTags.isEmpty && task.tags.contains(where: { backlogTags.contains($0) })
+}
+
 /// Pure search match: a task matches when (case-insensitive) its title, its
 /// description, OR any of its tags contains the trimmed query. Tags are
 /// matched as stored — including the "#" prefix — so both "work" and "#work"
@@ -198,8 +205,31 @@ struct TaskUI {
     }
 
     /// Flattened, pinned-first row list. Selection indexes into this.
+    /// Normal rows come first, then backlog rows: each group keeps the
+    /// pin/working/rest ordering of `splitRows` (so a pinned backlog task
+    /// lands inside the backlog section with its `pinned: true` flag intact).
+    /// The sort is NOT applied across the boundary — it still applies within
+    /// each group.
     var rows: [UIRow] {
-        splitRows(visibleTasks, pinTags: pinTags, agentTags: agentTags)
+        let normal = visibleTasks.filter { !isBacklogTask($0, backlogTags: backlogTags) }
+        let backlog = visibleTasks.filter { isBacklogTask($0, backlogTags: backlogTags) }
+        return splitRows(normal, pinTags: pinTags, agentTags: agentTags)
+            + splitRows(backlog, pinTags: pinTags, agentTags: agentTags)
+    }
+
+    /// The index into the flat `rows` where the backlog section starts — the
+    /// number of normal rows. Nil when no backlog tasks are visible.
+    var backlogSectionStart: Int? {
+        let visible = visibleTasks
+        let backlogCount = visible.filter { isBacklogTask($0, backlogTags: backlogTags) }.count
+        guard backlogCount > 0 else { return nil }
+        return visible.count - backlogCount
+    }
+
+    /// Number of rows whose task is backlog — the row count of the backlog
+    /// section (0 when no backlog tasks are visible).
+    var backlogRows: Int {
+        visibleTasks.filter { isBacklogTask($0, backlogTags: backlogTags) }.count
     }
 
     var count: Int { rows.count }

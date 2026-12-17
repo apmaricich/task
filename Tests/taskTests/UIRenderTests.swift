@@ -1021,3 +1021,185 @@ final class UIWorkingRowTests: XCTestCase {
         XCTAssertNotNil(workLine, "expected a bare 'w' key line: \(lines)")
     }
 }
+
+// MARK: - Backlog section header
+
+private func backlogSectionModel(
+    normalCount: Int = 3,
+    backlogCount: Int = 2,
+    selection: Int = 0,
+    scrollOffset: Int = 0,
+    searchText: String = "",
+    showBacklog: Bool = true
+) -> TaskUI {
+    let normalTasks = (0..<normalCount).map { index in
+        detailTask(id: index + 1, title: "Normal \(index + 1)")
+    }
+    let backlogTasks = (0..<backlogCount).map { index in
+        detailTask(id: normalCount + index + 1, title: "Backlog \(index + 1)", tags: ["#backlog"])
+    }
+    var state = model(tasks: normalTasks + backlogTasks, selection: selection)
+    state.backlogTags = ["#backlog"]
+    state.showBacklog = showBacklog
+    state.searchText = searchText
+    state.scrollOffset = scrollOffset
+    return state
+}
+
+final class UIBacklogHeaderViewportTests: XCTestCase {
+    func testWideViewportReservesOneRowForTheHeader() {
+        // Wide layout (width 120 >= 100), no panel: base = max(0, 10 - 3) = 7.
+        // With the backlog section visible, one row is reserved for the header.
+        let withBacklog = backlogSectionModel(normalCount: 3, backlogCount: 2)
+        XCTAssertEqual(uiListViewportRows(model: withBacklog, width: 120, height: 10), 6)
+
+        // Same pane without any backlog row: the base math is unchanged.
+        let withoutBacklog = model(tasks: [detailTask(id: 1), detailTask(id: 2)])
+        XCTAssertEqual(uiListViewportRows(model: withoutBacklog, width: 120, height: 10), 7)
+    }
+
+    func testNarrowViewportReservesOneRowForTheHeader() {
+        // Narrow layout (width 80 < 100), no panel: the selected task's detail
+        // block is 7 lines, budget = 16 - 3 - 1 = 12, so detailCount = 7 and
+        // the base is max(1, 16 - 3 - 7) = 6 → 5 with the reservation.
+        let withBacklog = backlogSectionModel(normalCount: 3, backlogCount: 2)
+        XCTAssertEqual(uiListViewportRows(model: withBacklog, width: 80, height: 16), 5)
+
+        // The same pane without backlog rows: 6, unchanged.
+        let withoutBacklog = model(tasks: [detailTask(id: 1)])
+        XCTAssertEqual(uiListViewportRows(model: withoutBacklog, width: 80, height: 16), 6)
+    }
+
+    func testTinyHeightFloorsAtOneWithoutGoingNegative() {
+        // Wide, tiny pane: base = max(0, 3 - 3) = 0 → reserved = 1 (floor,
+        // never negative).
+        let state = backlogSectionModel(normalCount: 1, backlogCount: 1)
+        XCTAssertEqual(uiListViewportRows(model: state, width: 120, height: 3), 1)
+
+        // Narrow, tiny pane: the base is already floored at 1 and the
+        // reservation keeps it there.
+        XCTAssertEqual(uiListViewportRows(model: state, width: 80, height: 4), 1)
+    }
+
+    func testHiddenBacklogHasNoReservation() {
+        // showBacklog = false → the backlog rows are hidden, so there is no
+        // section and the viewport keeps the base value.
+        let state = backlogSectionModel(normalCount: 2, backlogCount: 2, showBacklog: false)
+        XCTAssertNil(state.backlogSectionStart)
+        XCTAssertEqual(uiListViewportRows(model: state, width: 120, height: 10), 7)
+    }
+}
+
+final class UIBacklogHeaderLineTests: XCTestCase {
+    private func bodyLines(_ rendered: String) -> [String] {
+        rendered.components(separatedBy: "\r\n")
+    }
+
+    func testHeaderRendersDimAboveFirstBacklogRow() {
+        let state = backlogSectionModel(normalCount: 3, backlogCount: 2)
+        XCTAssertEqual(state.backlogRows, 2)
+        let lines = bodyLines(frame(state, width: 120, height: 16))
+
+        XCTAssertEqual(lines.count, 16)
+        let headerIndex = lines.firstIndex { $0.contains("Backlog (2)") }
+        XCTAssertNotNil(headerIndex, "expected the dim header line:\n\(lines)")
+        let headerLine = lines[headerIndex!]
+        XCTAssertTrue(headerLine.contains(taskUIDim), "header must be dimmed: \(headerLine)")
+        XCTAssertTrue(headerLine.contains(taskUIReset), "header must reset after dimming: \(headerLine)")
+
+        // The header sits above the first backlog row (not at the tail).
+        let firstBacklogRowIndex = lines.firstIndex { $0.contains("Backlog 1") }!
+        XCTAssertLessThan(headerIndex!, firstBacklogRowIndex)
+        // The header is a section divider: it never replaces a task row — the
+        // row itself still renders below it.
+        XCTAssertTrue(lines[headerIndex!].contains("Backlog"))
+    }
+
+    func testHeaderAppearsAtTopWhenAllRowsAreBacklog() {
+        // boundary == 0: the whole window is backlog rows, so the header sits
+        // at the very top of the list window.
+        let state = backlogSectionModel(normalCount: 0, backlogCount: 3)
+        XCTAssertEqual(state.backlogSectionStart, 0)
+
+        let lines = bodyLines(frame(state, width: 120, height: 12))
+        let headerIndex = lines.firstIndex { $0.contains("Backlog (3)") }
+        XCTAssertNotNil(headerIndex, "expected the header:\n\(lines)")
+        XCTAssertEqual(headerIndex, 2, "the header must be the first body line:\n\(lines)")
+    }
+
+    func testNoHeaderWhenWindowCoversOnlyNormalRows() {
+        // Small window over the normal rows only: no header anywhere.
+        let state = backlogSectionModel(normalCount: 3, backlogCount: 2, scrollOffset: 0)
+        XCTAssertEqual(uiListViewportRows(model: state, width: 120, height: 6), 2)
+
+        let rendered = frame(state, width: 120, height: 6)
+        for line in bodyLines(rendered) {
+            XCTAssertFalse(line.contains("Backlog ("), "no header when no backlog row is visible: \(line)")
+        }
+    }
+
+    func testHeaderAppearsWhenWindowStartsInsideBacklogSection() {
+        // scrollOffset past the boundary: the window is inside the backlog
+        // section, so the header appears at the top of the window.
+        let state = backlogSectionModel(normalCount: 3, backlogCount: 2, scrollOffset: 4)
+        XCTAssertEqual(uiListViewportRows(model: state, width: 120, height: 6), 2)
+
+        let lines = bodyLines(frame(state, width: 120, height: 6))
+        let headerIndex = lines.firstIndex { $0.contains("Backlog (2)") }
+        XCTAssertNotNil(headerIndex, "expected the header at the top of the window:\n\(lines)")
+        XCTAssertEqual(headerIndex, 2, "the header must be the first body line:\n\(lines)")
+    }
+
+    func testNoHeaderWithNoBacklogRowsAtAll() {
+        let state = model(tasks: [detailTask(id: 1), detailTask(id: 2, title: "Second")])
+        let rendered = frame(state, width: 120, height: 12)
+        for line in bodyLines(rendered) {
+            XCTAssertFalse(line.contains("Backlog ("), "no header without backlog rows: \(line)")
+        }
+    }
+}
+
+final class UIBacklogHeaderFrameTests: XCTestCase {
+    func testWideFrameWithBacklogAndActiveSearchStaysExactHeight() {
+        // Every task matches the filter; the backlog section is visible.
+        let tasks = [
+            detailTask(id: 1, title: "test alpha"),
+            detailTask(id: 2, title: "test beta"),
+            detailTask(id: 3, title: "test gamma", tags: ["#backlog"]),
+            detailTask(id: 4, title: "test delta", tags: ["#backlog"])
+        ]
+        var state = model(tasks: tasks, selection: 0)
+        state.backlogTags = ["#backlog"]
+        state.showBacklog = true
+        state.searchText = "test"
+
+        let lines = frame(state, width: 120, height: 18).components(separatedBy: "\r\n")
+
+        XCTAssertEqual(lines.count, 18, "the body budget must not be exceeded:\n\(lines)")
+        XCTAssertTrue(lines[0].contains("filter: test"), "header shows the filter suffix: \(lines[0])")
+        XCTAssertFalse(lines.last!.contains("Backlog ("), "the status bar is the last row, not the header: \(lines.last!)")
+        XCTAssertTrue(lines.contains { $0.contains("Backlog (2)") }, "backlog section renders under the filter:\n\(lines)")
+    }
+
+    func testNarrowFrameWithBacklogAndActiveSearchStaysExactHeight() {
+        // Same model at a narrow width: exact height, header present, the
+        // list above the inline detail block.
+        let tasks = [
+            detailTask(id: 1, title: "test alpha"),
+            detailTask(id: 2, title: "test beta"),
+            detailTask(id: 3, title: "test gamma", tags: ["#backlog"]),
+            detailTask(id: 4, title: "test delta", tags: ["#backlog"])
+        ]
+        var state = model(tasks: tasks, selection: 0)
+        state.backlogTags = ["#backlog"]
+        state.showBacklog = true
+        state.searchText = "test"
+
+        let lines = frame(state, width: 80, height: 16).components(separatedBy: "\r\n")
+
+        XCTAssertEqual(lines.count, 16, "the body budget must not be exceeded:\n\(lines)")
+        XCTAssertTrue(lines.contains { $0.contains("Backlog (2)") }, "narrow layout renders the header:\n\(lines)")
+        XCTAssertTrue(lines.contains { $0.contains("test alpha") }, "the normal rows show:\n\(lines)")
+        XCTAssertTrue(lines.contains { $0.contains("C: ") }, "the inline detail block still renders below the list:\n\(lines)")
+    }
+}
