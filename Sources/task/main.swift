@@ -742,8 +742,8 @@ if args["--help"] != nil {
             exit(1)
         }
 
-        if let task = store.getTask(id: workId!) {
-            let branchName = getBranchName(task: task, id: workId!)
+        if store.getTask(id: workId!) != nil {
+            let branchName = getBranchName(id: workId!)
 
             if !isGitRepository() {
                 print("git has not yet been initialized in the project. Please run `git init`.")
@@ -782,8 +782,8 @@ if args["--help"] != nil {
             exit(1)
         }
 
-        if let task = store.getTask(id: mergeId!) {
-            let branchName = getBranchName(task: task, id: mergeId!)
+        if store.getTask(id: mergeId!) != nil {
+            let branchName = getBranchName(id: mergeId!)
 
             if !isGitRepository() {
                 print("git has not yet been initialized in the project. Please run `git init`.")
@@ -855,9 +855,6 @@ func parseWorkId(args: [String: String]) -> Int? {
     return id
 }
 
-func getBranchName(task: Task, id: Int) -> String {
-    let firstTag = task.tags.isEmpty ? "task" : task.tags[0]
-    // Strip the # prefix from the tag for branch name
-    let cleanTag = firstTag.hasPrefix("#") ? String(firstTag.dropFirst()) : firstTag
-    return "\(cleanTag)/\(id)"
+func getBranchName(id: Int) -> String {
+    return "task/\(id)"
 }

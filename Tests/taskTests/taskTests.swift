@@ -1059,15 +1059,15 @@ final class TaskStoreTests: XCTestCase {
 
     // MARK: - Work Command Tests
 
-    func testGetBranchNameWithTag() {
+    func testGetBranchNameIgnoresTags() {
         let task = store.add(title: "Test", description: "", tags: ["#feature"])
-        let branchName = getBranchName(task: task, id: task.id)
-        XCTAssertEqual(branchName, "feature/1")
+        let branchName = getBranchName(id: task.id)
+        XCTAssertEqual(branchName, "task/1")
     }
 
     func testGetBranchNameWithNoTags() {
         let task = store.add(title: "Test", description: "")
-        let branchName = getBranchName(task: task, id: task.id)
+        let branchName = getBranchName(id: task.id)
         XCTAssertEqual(branchName, "task/1")
     }
 

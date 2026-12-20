@@ -93,6 +93,6 @@ rm -rf /tmp/task-test
 ## Cockpit conventions
 
 **Trail**
-- Name branches with a prefix separated by a slash, followed by a task number: `task/4`, `feature/8`, `bug/44`, `tagname/10`.
+- Branches are always named `task/<id>` (e.g. `task/4`): the task CLI's `task work <id>` command always creates/checks out a branch named `task/<id>`, regardless of the task's tags.
 - Pull requests go to github.com/apmaricich/task.
 <!-- cockpit-conventions: end -->
