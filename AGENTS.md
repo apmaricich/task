@@ -3,13 +3,10 @@
 ## Build
 
 ```bash
-swift build
-```
-
-Build in release mode:
-```bash
 swift build -c release
 ```
+
+`build.sh` runs `swift build -c release` and copies `./.build/release/task` to `~/Code/bin`.
 
 ## Test
 

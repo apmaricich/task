@@ -26,6 +26,24 @@ internal enum TaskStoreError: Error, CustomStringConvertible {
     }
 }
 
+// MARK: - Store Snapshot
+
+/// The single-load snapshot for the TUI refresh path: everything the periodic
+/// refresh needs, parsed from one `loadStore()` call. Values are computed by
+/// the same private helpers the individual public getters use, so they are
+/// byte-identical to calling `list()` / `getSortField()` / `getPinTags()` /
+/// `getBacklogTags()` / `getAgentTags()` / `reminders()` separately.
+struct StoreSnapshot: Sendable {
+    /// The parsed, sorted task list (same sort/priority as `list()`).
+    let tasks: [Task]
+    let sortField: String
+    let pinTags: [String]
+    let backlogTags: [String]
+    /// Preserves the empty→`["#working"]` default.
+    let agentTags: [String]
+    let reminders: [Reminder]
+}
+
 // MARK: - Task Store
 
 class TaskStore {
@@ -259,8 +277,10 @@ class TaskStore {
         }
     }
 
-    func list() -> [Task] {
-        let store = storeOrExit()
+    /// The parsed, sorted task list for a loaded store — the same parse/sort
+    /// pipeline `list()` runs, so a snapshot's tasks are byte-identical to
+    /// `list()`.
+    private func parsedTasks(_ store: [String: Any]) -> [Task] {
         let tasks = store["tasks"] as? [[String: Any]] ?? []
         let config = store["config"] as? [String: Any] ?? ["sort": "completed"]
         let sortField = config["sort"] as? String ?? "completed"
@@ -281,6 +301,10 @@ class TaskStore {
         }
 
         return sortTasks(taskInstances, by: sortField)
+    }
+
+    func list() -> [Task] {
+        return parsedTasks(storeOrExit())
     }
 
     func track(title: String, description: String, tags: [String] = []) -> Task {
@@ -448,10 +472,15 @@ class TaskStore {
         return store["config"] as? [String: Any] ?? [:]
     }
 
-    func getSortField() -> String {
-        let store = storeOrExit()
+    /// The configured sort field — the same value `getSortField()` returns,
+    /// computed from an already-loaded store.
+    private func sortField(from store: [String: Any]) -> String {
         let config = store["config"] as? [String: Any] ?? ["sort": "completed"]
         return config["sort"] as? String ?? "completed"
+    }
+
+    func getSortField() -> String {
+        return sortField(from: storeOrExit())
     }
 
     func getDisplayLimit() -> Int {
@@ -466,8 +495,9 @@ class TaskStore {
         return config["tagDisplayLimit"] as? Int ?? 0
     }
 
-    func getConfigTags(_ key: String) -> [String] {
-        let store = storeOrExit()
+    /// The parsed config tags for `key` — the same value `getConfigTags(_:)`
+    /// returns, computed from an already-loaded store.
+    private func configTags(_ store: [String: Any], key: String) -> [String] {
         let config = store["config"] as? [String: Any] ?? ["sort": "completed"]
 
         // Must be an array of strings
@@ -482,6 +512,10 @@ class TaskStore {
         }
 
         return []
+    }
+
+    func getConfigTags(_ key: String) -> [String] {
+        return configTags(storeOrExit(), key: key)
     }
 
     func setConfigTags(_ key: String, tags: [String]) {
@@ -532,12 +566,18 @@ class TaskStore {
         return getConfigTags("backlogTags")
     }
 
-    func getAgentTags() -> [String] {
-        let tags = getConfigTags("agentTags")
+    /// The agent tags with the empty→`["#working"]` default — the same value
+    /// `getAgentTags()` returns, computed from an already-loaded store.
+    private func agentTags(from store: [String: Any]) -> [String] {
+        let tags = configTags(store, key: "agentTags")
         if tags.isEmpty {
             return ["#working"]
         }
         return tags
+    }
+
+    func getAgentTags() -> [String] {
+        return agentTags(from: storeOrExit())
     }
 
     func getShowBacklog() -> Bool {
@@ -817,8 +857,9 @@ class TaskStore {
         }
     }
 
-    func reminders() -> [Reminder] {
-        let store = storeOrExit()
+    /// The parsed reminders for a loaded store — the same value `reminders()`
+    /// returns, computed from an already-loaded store.
+    private func parsedReminders(from store: [String: Any]) -> [Reminder] {
         let reminders = store["reminders"] as? [[String: Any]] ?? []
 
         return reminders.compactMap {
@@ -828,6 +869,28 @@ class TaskStore {
             }
             return Reminder(id: id, text: text)
         }
+    }
+
+    func reminders() -> [Reminder] {
+        return parsedReminders(from: storeOrExit())
+    }
+
+    /// Loads the store ONCE and returns everything the TUI refresh path needs —
+    /// the parsed, sorted task list, sortField, pin tags, backlog tags, agent
+    /// tags (with the empty→`["#working"]` default) and reminders. Values are
+    /// computed by the same helpers the public getters use, so they are
+    /// byte-identical to calling `list()` / `getSortField()` / `getPinTags()` /
+    /// `getBacklogTags()` / `getAgentTags()` / `reminders()` separately.
+    func snapshot() -> StoreSnapshot {
+        let store = storeOrExit()
+        return StoreSnapshot(
+            tasks: parsedTasks(store),
+            sortField: sortField(from: store),
+            pinTags: configTags(store, key: "pinTags"),
+            backlogTags: configTags(store, key: "backlogTags"),
+            agentTags: agentTags(from: store),
+            reminders: parsedReminders(from: store)
+        )
     }
 
     func addReminder(text: String) -> Reminder {

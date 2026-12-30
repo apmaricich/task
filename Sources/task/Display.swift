@@ -189,11 +189,34 @@ func displayTaskDetail(task: Task, maxWidth: Int? = nil) {
     print("  D: \(completedFormatted)")
 }
 
+/// One shared, lazily-created DateFormatter per format string. DateFormatter construction is
+/// measurably expensive; the CLI is effectively single-threaded, so a plain cache keyed by
+/// format keeps every caller correct without re-allocating per call. The lock protects the
+/// cache itself; formatters are never mutated after creation.
+private final class SharedDateFormatters: @unchecked Sendable {
+    private var formatters: [String: DateFormatter] = [:]
+    private let lock = NSLock()
+
+    func formatter(for format: String) -> DateFormatter {
+        lock.lock()
+        defer { lock.unlock() }
+        if let cached = formatters[format] { return cached }
+        let formatter = DateFormatter()
+        formatter.dateFormat = format
+        formatters[format] = formatter
+        return formatter
+    }
+}
+
+private let sharedDateFormatterStore = SharedDateFormatters()
+
+func sharedDateFormatter(format: String) -> DateFormatter {
+    sharedDateFormatterStore.formatter(for: format)
+}
+
 func formatDate(_ timestamp: Double) -> String {
     let date = Date(timeIntervalSince1970: timestamp)
-    let formatter = DateFormatter()
-    formatter.dateFormat = "MM/dd/yy h:mm a"
-    return formatter.string(from: date)
+    return sharedDateFormatter(format: "MM/dd/yy h:mm a").string(from: date)
 }
 
 func printWrappedText(_ text: String, maxWidth: Int, indent: String) {

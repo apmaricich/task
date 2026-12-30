@@ -123,25 +123,34 @@ private func readUIInputKey() -> UIInputKey? {
 }
 
 private func initialTaskUI(store: TaskStore) -> TaskUI {
-    TaskUI(
-        tasks: store.list(),
-        sortField: store.getSortField(),
-        pinTags: store.getPinTags(),
-        backlogTags: store.getBacklogTags(),
-        agentTags: store.getAgentTags(),
+    let snapshot = store.snapshot()
+    return TaskUI(
+        tasks: snapshot.tasks,
+        sortField: snapshot.sortField,
+        pinTags: snapshot.pinTags,
+        backlogTags: snapshot.backlogTags,
+        agentTags: snapshot.agentTags,
         showBacklog: store.getShowBacklog(),
         showCompleted: store.getShowCompleted(),
-        reminders: store.reminders()
+        reminders: snapshot.reminders
     )
 }
 
 private func makeFrame(_ model: inout TaskUI) -> String {
     let (width, height) = realTerminalSize()
-    let viewportRows = uiListViewportRows(model: model, width: width, height: height)
-    model.ensureSelectionVisible(viewportRows: viewportRows)
+    // Derive once, up front: the viewport math, ensureSelectionVisible clamping
+    // and the renderer all read this value instead of re-running the pipeline
+    // per access.
+    let preDerived = uiFrameDerived(model: model)
+    let viewportRows = uiListViewportRows(model: model, width: width, height: height, derived: preDerived)
+    let preSelection = model.selection
+    model.ensureSelectionVisible(viewportRows: viewportRows, derived: preDerived)
+    // ensureSelectionVisible may move the selection (clamp), so the render pass
+    // must see the post-clamp selection — re-derive only when it actually did
+    // (rows are unchanged; only selectedTask can go stale).
+    let derived: UIFrameDerived = model.selection == preSelection ? preDerived : uiFrameDerived(model: model)
     let headerCounts = computeListHeader(tasks: model.tasks, backlogTags: model.backlogTags, showBacklog: model.showBacklog)
-    let pinCount = model.rows.filter { $0.pinned }.count
-    return renderTaskFrame(model: model, headerCounts: headerCounts, pinCount: pinCount, width: width, height: height)
+    return renderTaskFrame(model: model, headerCounts: headerCounts, pinCount: derived.pinCount, width: width, height: height, derived: derived)
 }
 
 /// Restores the ORIGINAL termios and leaves the alternate screen + shows the
@@ -161,6 +170,44 @@ private func resumeAfterEditor(raw: termios) {
     writeUI("\u{1b}[?1049h\u{1b}[?25l") // re-enter the alt screen, hide cursor
 }
 
+/// Handles one key press: parse, reduce, and apply the intent. Returns the
+/// force-redraw flag (true only after the editor hand-off) and whether a key
+/// was handled this tick.
+private func handleKey(
+    _ model: inout TaskUI,
+    store: TaskStore,
+    suspendForEditor: () -> Void,
+    resumeAfterEditor: () -> Void
+) -> (forceRedraw: Bool, keyHandled: Bool) {
+    if model.mode == .input {
+        // Input mode: the key stream is parsed with the INPUT parser, so
+        // 'q'/'Q'/'a' type as characters, Escape cancels (not "quit"), and
+        // Enter submits. No navigation key fires.
+        guard let key = readUIInputKey() else { return (false, false) }
+        let (reduced, intent) = reduceUIInputKey(key, model)
+        model = reduced
+        let force = applyUIIntent(
+            intent,
+            store: store,
+            model: &model,
+            suspendForEditor: suspendForEditor,
+            resumeAfterEditor: resumeAfterEditor
+        )
+        return (force, true)
+    }
+    guard let key = readUIKey() else { return (false, false) }
+    let (reduced, intent) = reduceUIKey(key, model, count: model.count)
+    model = reduced
+    let force = applyUIIntent(
+        intent,
+        store: store,
+        model: &model,
+        suspendForEditor: suspendForEditor,
+        resumeAfterEditor: resumeAfterEditor
+    )
+    return (force, true)
+}
+
 /// Drives the key/refresh/render cycle until quit. Owns the render/refresh
 /// state; the caller owns the raw-mode + alternate-screen lifecycle and the
 /// editor hand-off (suspend/resume are injected here).
@@ -172,6 +219,7 @@ private func runUIEventLoop(
 ) {
     var lastFrame = ""
     var lastRefresh = Date()
+    var lastSize = realTerminalSize()
 
     func render(force: Bool = false) {
         let current = makeFrame(&model)
@@ -184,38 +232,30 @@ private func runUIEventLoop(
     render(force: true)
 
     while !model.quit {
-        var forceRedraw = false
-        if model.mode == .input {
-            // Input mode: the key stream is parsed with the INPUT parser, so
-            // 'q'/'Q'/'a' type as characters, Escape cancels (not "quit"), and
-            // Enter submits. No navigation key fires.
-            if let key = readUIInputKey() {
-                let (reduced, intent) = reduceUIInputKey(key, model)
-                model = reduced
-                forceRedraw = applyUIIntent(
-                    intent,
-                    store: store,
-                    model: &model,
-                    suspendForEditor: suspendForEditor,
-                    resumeAfterEditor: resumeAfterEditor
-                )
-            }
-        } else if let key = readUIKey() {
-            let (reduced, intent) = reduceUIKey(key, model, count: model.count)
-            model = reduced
-            forceRedraw = applyUIIntent(
-                intent,
-                store: store,
-                model: &model,
-                suspendForEditor: suspendForEditor,
-                resumeAfterEditor: resumeAfterEditor
-            )
-        }
+        let (forceRedraw, keyHandled) = handleKey(
+            &model,
+            store: store,
+            suspendForEditor: suspendForEditor,
+            resumeAfterEditor: resumeAfterEditor
+        )
 
+        var refreshed = false
         if Date().timeIntervalSince(lastRefresh) >= uiRefreshInterval {
             reloadFromStore(store: store, model: &model)
             lastRefresh = Date()
+            refreshed = true
         }
+
+        // Cheap TIOCGWINSZ check per tick — the only other source of frame
+        // changes besides keys and the periodic refresh.
+        let size = realTerminalSize()
+        let sizeChanged = size.width != lastSize.width || size.height != lastSize.height
+        lastSize = size
+
+        // Skip the whole frame build when nothing changed this tick — the
+        // frame is byte-identical to lastFrame, so neither makeFrame (dozens
+        // of pipeline re-derivations) nor the write is needed.
+        guard forceRedraw || keyHandled || refreshed || sizeChanged else { continue }
 
         // After an edit the alt screen has been discarded — a full frame
         // must be re-drawn even though the frame is byte-identical, or the
@@ -271,13 +311,14 @@ func runTaskUI(store: TaskStore) {
 /// post-mutation reload in applyUIIntent and directly for the periodic refresh
 /// in the main loop.
 private func reloadFromStore(store: TaskStore, model: inout TaskUI) {
+    let snapshot = store.snapshot()
     model.refreshed(
-        tasks: store.list(),
-        sortField: store.getSortField(),
-        pinTags: store.getPinTags(),
-        backlogTags: store.getBacklogTags(),
-        agentTags: store.getAgentTags(),
-        reminders: store.reminders()
+        tasks: snapshot.tasks,
+        sortField: snapshot.sortField,
+        pinTags: snapshot.pinTags,
+        backlogTags: snapshot.backlogTags,
+        agentTags: snapshot.agentTags,
+        reminders: snapshot.reminders
     )
 }
 

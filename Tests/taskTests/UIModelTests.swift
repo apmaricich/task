@@ -660,3 +660,121 @@ final class BacklogSectionTests: XCTestCase {
         XCTAssertEqual(state.rows.map { $0.task.id }, [2, 3, 1])
     }
 }
+
+// MARK: - UIFrameDerived (single-pass derived frame data)
+
+final class UIFrameDerivedTests: XCTestCase {
+    /// Builds a mixed state: normal rows (pinned + working + rest) and a
+    /// backlog section, sorted by title, with an active search filter.
+    private func richState(selection: Int = 0, searchText: String = "") -> TaskUI {
+        var state = TaskUI()
+        state.tasks = [
+            makeTask(id: 1, title: "Zulu normal pinned", tags: ["#pin"]),
+            makeTask(id: 2, title: "Mango normal working", tags: ["#working"]),
+            makeTask(id: 3, title: "Apple normal rest"),
+            makeTask(id: 4, title: "Avocado backlog pinned", tags: ["#backlog", "#pin"]),
+            makeTask(id: 5, title: "Badger backlog rest", tags: ["#backlog"])
+        ]
+        state.sortField = "title"
+        state.pinTags = ["#pin"]
+        state.agentTags = ["#working"]
+        state.backlogTags = ["#backlog"]
+        state.showBacklog = true
+        state.searchText = searchText
+        state.selection = selection
+        return state
+    }
+
+    private func sameRows(_ rowsA: [UIRow], _ rowsB: [UIRow]) -> Bool {
+        rowsA.count == rowsB.count && rowsA.enumerated().allSatisfy { index, row in
+            row.task.id == rowsB[index].task.id && row.pinned == rowsB[index].pinned && row.working == rowsB[index].working
+        }
+    }
+
+    func testDerivedMatchesEveryAccessorValue() {
+        let state = richState(selection: 2)
+        let derived = uiFrameDerived(model: state)
+
+        XCTAssertEqual(derived.visibleTasks.map { $0.id }, state.visibleTasks.map { $0.id })
+        XCTAssertTrue(sameRows(derived.rows, state.rows))
+        XCTAssertEqual(derived.count, state.count)
+        XCTAssertEqual(derived.backlogSectionStart, state.backlogSectionStart)
+        XCTAssertEqual(derived.backlogRows, state.backlogRows)
+        XCTAssertEqual(derived.pinCount, state.rows.filter { $0.pinned }.count)
+        XCTAssertEqual(derived.selectedTask?.id, state.selectedTask?.id)
+    }
+
+    func testDerivedRowsAreIdenticalWithAndWithoutSearchFilter() {
+        let plain = richState(selection: 0)
+        let filtered = richState(selection: 0, searchText: "backlog")
+
+        let plainDerived = uiFrameDerived(model: plain)
+        XCTAssertEqual(plainDerived.visibleTasks.count, 5)
+
+        let filteredDerived = uiFrameDerived(model: filtered)
+        // Search keeps only the two backlog tasks.
+        XCTAssertEqual(filteredDerived.visibleTasks.map { $0.id }, [4, 5])
+        XCTAssertEqual(filteredDerived.rows.map { $0.task.id }, [4, 5])
+        XCTAssertEqual(filteredDerived.backlogSectionStart, 0)
+        XCTAssertEqual(filteredDerived.backlogRows, 2)
+        // Normal rows never leak into the backlog view of a filtered state.
+        XCTAssertTrue(filteredDerived.rows.allSatisfy { isBacklogTask($0.task, backlogTags: filtered.backlogTags) })
+    }
+
+    func testBacklogSectionBoundaryIsConsistentWithRows() {
+        let state = richState()
+        let derived = uiFrameDerived(model: state)
+
+        XCTAssertEqual(derived.backlogSectionStart, 3)
+        XCTAssertEqual(derived.backlogRows, 2)
+        guard let boundary = derived.backlogSectionStart else {
+            XCTFail("expected a backlog section boundary")
+            return
+        }
+        // Rows before the boundary are normal; from it on, backlog.
+        XCTAssertEqual(derived.rows.count, 5)
+        XCTAssertTrue(derived.rows[..<boundary].allSatisfy { !isBacklogTask($0.task, backlogTags: state.backlogTags) })
+        XCTAssertTrue(derived.rows[boundary...].allSatisfy { isBacklogTask($0.task, backlogTags: state.backlogTags) })
+    }
+
+    func testDerivedNilSectionWhenBacklogHiddenOrEmpty() {
+        var state = richState()
+        state.showBacklog = false
+        let hidden = uiFrameDerived(model: state)
+        XCTAssertNil(hidden.backlogSectionStart)
+        XCTAssertEqual(hidden.backlogRows, 0)
+
+        var empty = richState()
+        empty.tasks = []
+        let emptyDerived = uiFrameDerived(model: empty)
+        XCTAssertNil(emptyDerived.backlogSectionStart)
+        XCTAssertEqual(emptyDerived.count, 0)
+        XCTAssertNil(emptyDerived.selectedTask)
+    }
+
+    func testDerivedSelectedTaskFollowsSelectionClamping() {
+        var state = richState(selection: 4)
+        let clamped = uiFrameDerived(model: state)
+        XCTAssertEqual(clamped.selectedTask?.id, 5) // rows: [1, 2, 3, 4, 5] — backlog section
+
+        state.selection = 99
+        let outOfRange = uiFrameDerived(model: state)
+        XCTAssertNil(outOfRange.selectedTask)
+
+        state.selection = 0
+        let atStart = uiFrameDerived(model: state)
+        XCTAssertEqual(atStart.selectedTask?.id, 1) // pinned normal row first
+    }
+
+    func testEnsureSelectionVisibleUsesDerivedRows() {
+        var state = richState(selection: 4)
+        let derived = uiFrameDerived(model: state)
+        state.ensureSelectionVisible(viewportRows: 3, derived: derived)
+        // The rows are identical to the model's own; clamping matches the
+        // model-local path.
+        var local = richState(selection: 4)
+        local.ensureSelectionVisible(viewportRows: 3)
+        XCTAssertEqual(state.selection, local.selection)
+        XCTAssertEqual(state.scrollOffset, local.scrollOffset)
+    }
+}

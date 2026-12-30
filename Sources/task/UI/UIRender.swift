@@ -286,8 +286,9 @@ func uiDetailLines(task: Task, agentTags: [String], width: Int) -> [String] {
 /// to show. The single source of truth used by both the scroll-window math
 /// (the host) and the frame renderer, so the list window always matches what
 /// is drawn.
-func uiDetailBlock(model: TaskUI, width: Int) -> [String] {
-    guard let task = model.selectedTask else { return [] }
+func uiDetailBlock(model: TaskUI, width: Int, derived: UIFrameDerived? = nil) -> [String] {
+    let selected = derived?.selectedTask ?? model.selectedTask
+    guard let task = selected else { return [] }
     return uiDetailLines(task: task, agentTags: model.agentTags, width: width)
 }
 
@@ -338,14 +339,15 @@ private func uiPanelHeight(model: TaskUI, height: Int, leaveListRow: Bool) -> In
 /// list row) in the narrow layout. Both the host (scroll-window clamping)
 /// and the renderer call this, so they can never disagree. The reminders
 /// panel's rows are subtracted from the body height in both layouts.
-func uiListViewportRows(model: TaskUI, width: Int, height: Int) -> Int {
+func uiListViewportRows(model: TaskUI, width: Int, height: Int, derived: UIFrameDerived? = nil) -> Int {
     guard height >= 3, width >= 4 else { return max(0, height - 3) }
+    let derivedData = derived ?? uiFrameDerived(model: model)
     let panelHeight = uiPanelHeight(model: model, height: height, leaveListRow: !isWideLayout(width: width))
     let base: Int
     if isWideLayout(width: width) {
         base = max(0, height - 3 - panelHeight)
     } else {
-        let detail = uiDetailBlock(model: model, width: width)
+        let detail = uiDetailBlock(model: model, width: width, derived: derivedData)
         let budget = max(0, height - 3 - panelHeight - 1) // leave at least one list row
         let detailCount = min(detail.count, budget)
         base = max(1, height - 3 - panelHeight - detailCount)
@@ -356,7 +358,7 @@ func uiListViewportRows(model: TaskUI, width: Int, height: Int) -> Int {
     // window. The single source of truth for the list viewport height: the
     // host (scroll-window clamping) and renderTaskFrame both call this, so the
     // two stay in agreement.
-    guard model.backlogSectionStart != nil else { return base }
+    guard derivedData.backlogSectionStart != nil else { return base }
     return max(1, base - 1)
 }
 
@@ -407,23 +409,25 @@ func uiHelpOverlayLines(width: Int, searchActive: Bool = false) -> [String] {
 /// section, a dim header line (`  Backlog (n)`) is emitted BEFORE the first
 /// backlog row in the window — a section divider, not a row, so it is never
 /// selectable. The header truncates via truncateLine like every other line.
-private func uiListLines(model: TaskUI, width: Int, viewportRows: Int) -> [String] {
-    if model.rows.isEmpty {
+private func uiListLines(model: TaskUI, width: Int, viewportRows: Int, derived: UIFrameDerived? = nil) -> [String] {
+    let derivedData = derived ?? uiFrameDerived(model: model)
+    let rows = derivedData.rows
+    if rows.isEmpty {
         return [uiEmptyStateLine(model: model, width: width)]
     }
-    let start = min(model.scrollOffset, model.rows.count - 1)
-    let end = min(model.rows.count, start + viewportRows)
+    let start = min(model.scrollOffset, rows.count - 1)
+    let end = min(rows.count, start + viewportRows)
     var lines: [String] = []
     for index in start..<end {
         // The first backlog row in the window is either the window's first row
         // (the window starts inside the backlog section) or the boundary row —
         // the header is emitted before either, and never elsewhere.
-        if let boundary = model.backlogSectionStart, index >= boundary {
+        if let boundary = derivedData.backlogSectionStart, index >= boundary {
             if index == start || index == boundary {
-                lines.append(truncateLine("\(taskUIDim)  Backlog (\(model.backlogRows))\(taskUIReset)", width: width))
+                lines.append(truncateLine("\(taskUIDim)  Backlog (\(derivedData.backlogRows))\(taskUIReset)", width: width))
             }
         }
-        let row = model.rows[index]
+        let row = rows[index]
         lines.append(uiRowLine(row: row, selected: index == model.selection, width: width, agentTags: model.agentTags))
     }
     return lines
@@ -435,12 +439,13 @@ private func uiListLines(model: TaskUI, width: Int, viewportRows: Int) -> [Strin
 /// be allowed to return more lines than viewportRows (the header + task rows
 /// when the backlog section is in the window); the frame-level bodyBudget
 /// truncates the tail as a safety net, never the header.
-private func renderBodyLines(model: TaskUI, width: Int, height: Int, viewportRows: Int, panelHeight: Int) -> [String] {
+private func renderBodyLines(model: TaskUI, width: Int, height: Int, viewportRows: Int, panelHeight: Int, derived: UIFrameDerived? = nil) -> [String] {
+    let derivedData = derived ?? uiFrameDerived(model: model)
     if isWideLayout(width: width) {
         let listWidth = uiListColumnWidth(totalWidth: width)
         let detailWidth = width - listWidth - uiGutterWidth
-        let list = uiListLines(model: model, width: listWidth, viewportRows: viewportRows)
-        let detail = uiDetailBlock(model: model, width: detailWidth)
+        let list = uiListLines(model: model, width: listWidth, viewportRows: viewportRows, derived: derivedData)
+        let detail = uiDetailBlock(model: model, width: detailWidth, derived: derivedData)
         var lines: [String] = []
         // Use every drawn line (header + task rows) — never pad the list to
         // viewportRows when uiListLines returned more (the header occupies
@@ -454,10 +459,10 @@ private func renderBodyLines(model: TaskUI, width: Int, height: Int, viewportRow
         return lines
     }
 
-    let detailAll = uiDetailBlock(model: model, width: width)
+    let detailAll = uiDetailBlock(model: model, width: width, derived: derivedData)
     let budget = max(0, height - 3 - panelHeight - 1) // at least one list row
     let detailLines = Array(detailAll.prefix(budget))
-    let list = uiListLines(model: model, width: width, viewportRows: viewportRows)
+    let list = uiListLines(model: model, width: width, viewportRows: viewportRows, derived: derivedData)
     var lines: [String] = []
     // See the wide branch: use every drawn line (header + task rows) instead
     // of clamping the list to viewportRows, padding only when it came back short.
@@ -488,7 +493,7 @@ func uiStatusLine(model: TaskUI, width: Int) -> String {
 /// bar — exactly `height` lines. When the help overlay is open, ONLY the body
 /// rows are replaced with the key-help box: the header, divider, reminders
 /// panel and status bar all survive the overlay.
-func renderTaskFrame(model: TaskUI, headerCounts: ListHeaderCounts, pinCount: Int, width: Int, height: Int) -> String {
+func renderTaskFrame(model: TaskUI, headerCounts: ListHeaderCounts, pinCount: Int, width: Int, height: Int, derived: UIFrameDerived? = nil) -> String {
     if height < 3 || width < 4 {
         // Degenerate tiny pane — header + status bar only (panel ignored —
         // the chrome does not fit).
@@ -496,13 +501,14 @@ func renderTaskFrame(model: TaskUI, headerCounts: ListHeaderCounts, pinCount: In
         return "\(truncateLine("task ui", width: width))\r\n\(status)"
     }
 
+    let derivedData = derived ?? uiFrameDerived(model: model)
     let header = uiHeaderLine(headerCounts: headerCounts, pinCount: pinCount, width: width, searchText: model.searchText)
     let separator = truncateLine(String(repeating: "-", count: width), width: width)
     let status = uiStatusLine(model: model, width: width)
     let panelHeight = uiPanelHeight(model: model, height: height, leaveListRow: !isWideLayout(width: width))
     let bodyBudget = max(0, height - 3 - panelHeight)
-    let viewportRows = uiListViewportRows(model: model, width: width, height: height)
-    var body = renderBodyLines(model: model, width: width, height: height, viewportRows: viewportRows, panelHeight: panelHeight)
+    let viewportRows = uiListViewportRows(model: model, width: width, height: height, derived: derivedData)
+    var body = renderBodyLines(model: model, width: width, height: height, viewportRows: viewportRows, panelHeight: panelHeight, derived: derivedData)
     if body.count > bodyBudget {
         body = Array(body.prefix(bodyBudget))
     }

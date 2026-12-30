@@ -1,3 +1,3 @@
-swift build
-cp ./.build/debug/task ~/Code/bin
+swift build -c release
+cp ./.build/release/task ~/Code/bin
 echo "deployment complete."

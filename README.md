@@ -21,7 +21,7 @@ Clone the repository and build:
 ```bash
 git clone <repository-url>
 cd task
-swift build
+swift build -c release
 ```
 
 ## Usage

@@ -66,6 +66,56 @@ func isBacklogTask(_ task: Task, backlogTags: [String]) -> Bool {
     !backlogTags.isEmpty && task.tags.contains(where: { backlogTags.contains($0) })
 }
 
+/// Single-pass derived state for one frame: the filter→search→sort→split pipeline
+/// is run exactly once and every renderer reads its slice of this value instead of
+/// re-deriving from the model. Pure — no I/O, no store access.
+struct UIFrameDerived {
+    /// Tasks after visibility filtering, the search filter and sorting.
+    let visibleTasks: [Task]
+    /// Flattened, pinned-first row list (selection indexes into this).
+    let rows: [UIRow]
+    /// Index into `rows` where the backlog section starts (number of normal rows),
+    /// nil when no backlog tasks are visible.
+    let backlogSectionStart: Int?
+    /// Number of rows whose task is backlog (the backlog section's row count).
+    let backlogRows: Int
+    /// Number of rows whose task is pinned.
+    let pinCount: Int
+    /// The selected row's task, or nil when the list is empty.
+    let selectedTask: Task?
+    /// Total row count.
+    let count: Int
+}
+
+/// Computes the derived frame data for `model` in one pass. Values are identical
+/// to the model's computed accessors (visibleTasks / rows / backlogSectionStart /
+/// backlogRows / selectedTask / pinCount / count) — this is the same pipeline,
+/// run once instead of per access.
+func uiFrameDerived(model: TaskUI) -> UIFrameDerived {
+    let visible = model.visibleTasks
+    let isBacklog = { (task: Task) -> Bool in isBacklogTask(task, backlogTags: model.backlogTags) }
+    let backlogCount = visible.filter(isBacklog).count
+    let normal = visible.filter { !isBacklog($0) }
+    let backlog = visible.filter(isBacklog)
+    let rows = splitRows(normal, pinTags: model.pinTags, agentTags: model.agentTags)
+        + splitRows(backlog, pinTags: model.pinTags, agentTags: model.agentTags)
+
+    let backlogSectionStart: Int? = backlogCount > 0 ? visible.count - backlogCount : nil
+    let selectedTask: Task? = model.selection >= 0 && model.selection < rows.count
+        ? rows[model.selection].task
+        : nil
+
+    return UIFrameDerived(
+        visibleTasks: visible,
+        rows: rows,
+        backlogSectionStart: backlogSectionStart,
+        backlogRows: backlogCount,
+        pinCount: rows.filter { $0.pinned }.count,
+        selectedTask: selectedTask,
+        count: rows.count
+    )
+}
+
 /// Pure search match: a task matches when (case-insensitive) its title, its
 /// description, OR any of its tags contains the trimmed query. Tags are
 /// matched as stored — including the "#" prefix — so both "work" and "#work"
@@ -250,17 +300,24 @@ struct TaskUI {
     }
 
     /// Clamp the scroll window so it covers the selection and is within
-    /// [0, maxOffset]. Pure; call before rendering.
-    mutating func ensureSelectionVisible(viewportRows: Int) {
-        clampSelection()
-        guard viewportRows > 0, !rows.isEmpty else { scrollOffset = 0; return }
+    /// [0, maxOffset]. Pure; call before rendering. When `derived` is provided
+    /// the row list comes from it (computed once for the frame) instead of a
+    /// per-call re-derivation — identical values, no re-filter/sort.
+    mutating func ensureSelectionVisible(viewportRows: Int, derived: UIFrameDerived? = nil) {
+        let derivedRows = derived?.rows ?? rows
+        if derivedRows.isEmpty {
+            selection = 0
+        } else {
+            selection = min(selection, derivedRows.count - 1)
+        }
+        guard viewportRows > 0, !derivedRows.isEmpty else { scrollOffset = 0; return }
 
         if selection < scrollOffset {
             scrollOffset = selection
         } else if selection >= scrollOffset + viewportRows {
             scrollOffset = selection - viewportRows + 1
         }
-        let maxOffset = max(0, count - viewportRows)
+        let maxOffset = max(0, derivedRows.count - viewportRows)
         scrollOffset = min(scrollOffset, maxOffset)
     }
 

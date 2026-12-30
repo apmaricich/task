@@ -23,9 +23,7 @@ struct Task {
 
     func createdDateFormatted() -> String {
         let date = Date(timeIntervalSince1970: createdDate)
-        let formatter = DateFormatter()
-        formatter.dateFormat = "yyyy-MM-dd HH:mm:ss"
-        return formatter.string(from: date)
+        return sharedDateFormatter(format: "yyyy-MM-dd HH:mm:ss").string(from: date)
     }
 }
 
