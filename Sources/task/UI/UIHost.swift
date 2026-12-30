@@ -232,35 +232,41 @@ private func runUIEventLoop(
     render(force: true)
 
     while !model.quit {
-        let (forceRedraw, keyHandled) = handleKey(
-            &model,
-            store: store,
-            suspendForEditor: suspendForEditor,
-            resumeAfterEditor: resumeAfterEditor
-        )
+        // Per-iteration autorelease pool: each 5-second refresh parses the
+        // store into an NS-object graph (NSDictionary/NSArray/NSString) that
+        // would otherwise accumulate forever — the loop has no drain of its own.
+        autoreleasepool {
+            let (forceRedraw, keyHandled) = handleKey(
+                &model,
+                store: store,
+                suspendForEditor: suspendForEditor,
+                resumeAfterEditor: resumeAfterEditor
+            )
 
-        var refreshed = false
-        if Date().timeIntervalSince(lastRefresh) >= uiRefreshInterval {
-            reloadFromStore(store: store, model: &model)
-            lastRefresh = Date()
-            refreshed = true
+            var refreshed = false
+            if Date().timeIntervalSince(lastRefresh) >= uiRefreshInterval {
+                reloadFromStore(store: store, model: &model)
+                lastRefresh = Date()
+                refreshed = true
+            }
+
+            // Cheap TIOCGWINSZ check per tick — the only other source of frame
+            // changes besides keys and the periodic refresh.
+            let size = realTerminalSize()
+            let sizeChanged = size.width != lastSize.width || size.height != lastSize.height
+            lastSize = size
+
+            // Skip the whole frame build when nothing changed this tick — the
+            // frame is byte-identical to lastFrame, so neither makeFrame (dozens
+            // of pipeline re-derivations) nor the write is needed. Returning
+            // from the pool closure skips the rest of this tick, same as continue.
+            guard forceRedraw || keyHandled || refreshed || sizeChanged else { return }
+
+            // After an edit the alt screen has been discarded — a full frame
+            // must be re-drawn even though the frame is byte-identical, or the
+            // screen is left blank.
+            render(force: forceRedraw)
         }
-
-        // Cheap TIOCGWINSZ check per tick — the only other source of frame
-        // changes besides keys and the periodic refresh.
-        let size = realTerminalSize()
-        let sizeChanged = size.width != lastSize.width || size.height != lastSize.height
-        lastSize = size
-
-        // Skip the whole frame build when nothing changed this tick — the
-        // frame is byte-identical to lastFrame, so neither makeFrame (dozens
-        // of pipeline re-derivations) nor the write is needed.
-        guard forceRedraw || keyHandled || refreshed || sizeChanged else { continue }
-
-        // After an edit the alt screen has been discarded — a full frame
-        // must be re-drawn even though the frame is byte-identical, or the
-        // screen is left blank.
-        render(force: forceRedraw)
     }
 }
 
